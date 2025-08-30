@@ -362,12 +362,12 @@ begin
         pc_result_M_WB_reg      <= 0;
         reg_dest_addr_M_WB_reg  <= 0;   
     end else begin 
-        if (in_working_flag) begin
-            // Carga de los registros
-            wb_ctrl_flags_M_WB_reg  <= wb_ctrl_flags_EX_M_reg;
-            data_M_WB_reg           <= w_bus_data_mem_read_M;
-            pc_result_M_WB_reg      <= pc_result_EX_M_reg;
-            reg_dest_addr_M_WB_reg  <= reg_dest_addr_EX_M_reg;
+    if (in_working_flag) begin
+        // Carga de los registros
+        wb_ctrl_flags_M_WB_reg  <= wb_ctrl_flags_EX_M_reg;
+        data_M_WB_reg           <= w_bus_data_mem_read_M;
+        pc_result_M_WB_reg      <= pc_result_EX_M_reg;
+        reg_dest_addr_M_WB_reg  <= reg_dest_addr_EX_M_reg;
         end
     end 
 end

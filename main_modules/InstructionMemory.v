@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module InstructionMemory #(
-    parameter MEMORY_SIZE = 32
+    parameter MEMORY_SIZE = 256
 )
 (
     input   wire        clk,                // Clock
