@@ -7,6 +7,7 @@ module DataMemory#(
     input   wire        clk,                        // Clock
     input   wire        reset,                      // Reset
 
+    input   wire        in_mem_read,                // Flag de Lectura
     input   wire [1:0]  in_mem_write,               // Flag de Escritura
     input   wire [31:0] in_data_write,              // Bus de Escritura
     input   wire [31:0] in_addr_data_read_write,    // Bus de direccionamiento
@@ -51,7 +52,11 @@ begin
 end
 
 // Asignaciones
-assign out_data_read        = {data_memory_regs[in_addr_data_read_write+3], data_memory_regs[in_addr_data_read_write+2], data_memory_regs[in_addr_data_read_write+1], data_memory_regs[in_addr_data_read_write]};
+assign out_data_read        = in_mem_read ? {data_memory_regs[in_addr_data_read_write+3],
+                                            data_memory_regs[in_addr_data_read_write+2],
+                                            data_memory_regs[in_addr_data_read_write+1],
+                                            data_memory_regs[in_addr_data_read_write]} : 
+                                            32'd0;
 assign out_data_debug_read  = {data_memory_regs[in_addr_data_debug_read+3], data_memory_regs[in_addr_data_debug_read+2], data_memory_regs[in_addr_data_debug_read+1], data_memory_regs[in_addr_data_debug_read]};
 
 endmodule
