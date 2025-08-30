@@ -17,7 +17,6 @@ module DataMemory#(
     output  wire [31:0] out_data_debug_read         // Bus del dato a leer en modo debug
 );
 
-localparam NotS = 2'b00;
 localparam SB   = 2'b01; // Valor de in_mem_write para el cual se guarda solo un byte en memoria
 localparam SH   = 2'b10; // Valor de in_mem_write para el cual se guarda media palabra en memoria
 localparam SW   = 2'b11; // Valor de in_mem_write para el cual se guarda una palabra en memoria 
@@ -31,9 +30,6 @@ always @(posedge clk)
 begin
     // Casos de escritura en memoria
     case(in_mem_write)
-        NotS: begin
-            if (in_mem_read) data_read_reg <= {data_memory_regs[in_addr_data_read_write+3], data_memory_regs[in_addr_data_read_write+2], data_memory_regs[in_addr_data_read_write+1], data_memory_regs[in_addr_data_read_write]};
-        end
         SB : data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
         SH : begin
                 data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
@@ -46,6 +42,14 @@ begin
                 data_memory_regs[in_addr_data_read_write+3] <= in_data_write[31:24];
             end
     endcase
+end
+
+always @(negedge clk)
+begin
+    // Lectura de la memoria de datos
+    if (in_mem_read)
+        data_read_reg <= {data_memory_regs[in_addr_data_read_write+3], data_memory_regs[in_addr_data_read_write+2], data_memory_regs[in_addr_data_read_write+1], data_memory_regs[in_addr_data_read_write]};
+
 end
 
 always @(posedge reset)
