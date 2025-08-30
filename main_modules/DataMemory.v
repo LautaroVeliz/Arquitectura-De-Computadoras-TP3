@@ -7,7 +7,6 @@ module DataMemory#(
     input   wire        clk,                        // Clock
     input   wire        reset,                      // Reset
 
-    input   wire        in_mem_read,                // Flag de Lectura
     input   wire [1:0]  in_mem_write,               // Flag de Escritura
     input   wire [31:0] in_data_write,              // Bus de Escritura
     input   wire [31:0] in_addr_data_read_write,    // Bus de direccionamiento
@@ -24,7 +23,6 @@ localparam SW   = 2'b11; // Valor de in_mem_write para el cual se guarda una pal
 integer i;
 
 reg [7:0]   data_memory_regs [MEMORY_SIZE-1:0]; // Registroa de memoria
-reg [31:0]  data_read_reg;                      // Registro de bus de salida
 
 always @(posedge clk)
 begin
@@ -44,25 +42,16 @@ begin
     endcase
 end
 
-always @(negedge clk)
-begin
-    // Lectura de la memoria de datos
-    if (in_mem_read)
-        data_read_reg <= {data_memory_regs[in_addr_data_read_write+3], data_memory_regs[in_addr_data_read_write+2], data_memory_regs[in_addr_data_read_write+1], data_memory_regs[in_addr_data_read_write]};
-
-end
-
 always @(posedge reset)
 begin
     // Todos los registros van a 0 al reinicio
     for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
         data_memory_regs[i] <= 0;
     end
-    data_read_reg        <= 0;
 end
 
 // Asignaciones
-assign out_data_read        = data_read_reg;
-assign out_data_debug_read  = {data_memory_regs[in_addr_data_debug_read+3], data_memory_regs[in_addr_data_debug_read+2], data_memory_regs[in_addr_data_debug_read+1], data_memory_regs[in_addr_data_debug_read]};;
+assign out_data_read        = {data_memory_regs[in_addr_data_read_write+3], data_memory_regs[in_addr_data_read_write+2], data_memory_regs[in_addr_data_read_write+1], data_memory_regs[in_addr_data_read_write]};
+assign out_data_debug_read  = {data_memory_regs[in_addr_data_debug_read+3], data_memory_regs[in_addr_data_debug_read+2], data_memory_regs[in_addr_data_debug_read+1], data_memory_regs[in_addr_data_debug_read]};
 
 endmodule

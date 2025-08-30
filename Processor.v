@@ -171,7 +171,7 @@ data_memory (
     .clk(clk),                  // Clock
     .reset(reset),              // Reset
 
-    .in_mem_read(m_ctrl_flags_EX_M_reg[2]),    // Flag de Lectura
+    //.in_mem_read(m_ctrl_flags_EX_M_reg[2]),    // Flag de Lectura
     .in_mem_write(m_ctrl_flags_EX_M_reg[1:0]),  // Flag de Escritura
     .in_data_write(rt_val_EX_M_reg),                // Bus de Escritura
     .in_addr_data_read_write(pc_result_EX_M_reg),            // Bus de direccionamiento
