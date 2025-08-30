@@ -171,7 +171,7 @@ module DebugUnit
             // end
             START_PROCESOR:
             begin
-                if (in_current_PC_val >= write_inst_mem_addr_reg) begin
+                if (in_current_PC_val == (write_inst_mem_addr_reg + 32'd12) ) begin
                     state_next = SEND_INFO_1;
                     working_flag_next = 1'b0;
                 end
