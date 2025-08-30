@@ -1,0 +1,20 @@
+// mips_instructions_opcode.vh
+`define MIPS_AL     6'b000000
+`define MIPS_J      6'b000010
+`define MIPS_JAL    6'b000011
+`define MIPS_BEQ    6'b000100
+`define MIPS_BNE    6'b000101
+`define MIPS_ADDI   6'b001000
+`define MIPS_SLTI   6'b001010
+`define MIPS_ORI    6'b001101
+`define MIPS_XORI   6'b001110
+`define MIPS_LUI    6'b001111
+`define MIPS_LB     6'b100000
+`define MIPS_LH     6'b100001
+`define MIPS_LW     6'b100011
+`define MIPS_LBU    6'b100100
+`define MIPS_LHU    6'b100101
+`define MIPS_LWU    6'b100111
+`define MIPS_SB     6'b101000
+`define MIPS_SH     6'b101001
+`define MIPS_SW     6'b101011

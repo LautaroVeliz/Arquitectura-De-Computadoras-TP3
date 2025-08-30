@@ -1,0 +1,205 @@
+`timescale 1ns / 1ps
+
+module DebugUnit
+    (   
+        input   wire        clk, reset,
+    
+        input   wire        rx,
+        input   wire [31:0] in_current_PC_val,
+        input   wire [31:0] in_reg_bank_val_read,
+        input   wire [31:0] in_data_mem_read,
+
+        output  wire        out_working_flag,
+        output  wire        out_write_inst_mem_flag,
+        output  wire [31:0] out_write_inst_mem_bus,  
+        output  wire [31:0] out_write_inst_mem_addr,
+        output  wire [4:0]  out_addr_reg_bank_read,
+        output  wire [31:0] out_addr_data_mem_read,
+        output  wire        tx
+    );
+
+    localparam [2 : 0] 
+        BEGINNING           = 3'b000, 
+        WRITE_INSTRUCTIONS  = 3'b001,
+        WAIT_START          = 3'b010,
+        START_PROCESOR      = 3'b011,
+        SEND_INFO_1         = 3'b100,
+        EXECT_INSTRUCTION   = 3'b101,
+        SEND_INFO_2         = 3'b110,
+        GOOD_BYE            = 3'b111;
+    
+        
+    // state_reg y state_next: estados actual y siguiente de la maquina de estado
+    reg [2:0]   state_reg, state_next;
+
+    reg         working_flag_reg, working_flag_next;
+    reg         write_inst_mem_flag_reg, write_inst_mem_flag_next;
+    reg [31:0]  write_inst_mem_bus_reg, write_inst_mem_bus_next;
+    reg [31:0]  write_inst_mem_addr_reg, write_inst_mem_addr_next;
+    reg [4:0]   addr_reg_bank_read_reg, addr_reg_bank_read_next;
+    reg [31:0]  addr_data_mem_read_reg, addr_data_mem_read_next;
+
+    reg [32:0]  counter, counter_next; //SIM
+    
+// FSMD state & data registers 
+    always @( posedge clk , posedge reset)
+    begin
+        if (reset) begin 
+            state_reg <= BEGINNING;
+
+            working_flag_reg <= 1'b0;
+            write_inst_mem_flag_reg <= 1'b0;
+            write_inst_mem_bus_reg <= 31'b0;
+            write_inst_mem_addr_reg <= 31'b0;
+            addr_reg_bank_read_reg <= 5'b0;
+            addr_data_mem_read_reg <= 31'b0;
+
+            counter <= 6'b0;//SIM
+        end else begin 
+            state_reg <= state_next; 
+
+            working_flag_reg <= working_flag_next;
+
+            write_inst_mem_flag_reg <= write_inst_mem_flag_next;
+            write_inst_mem_bus_reg <= write_inst_mem_bus_next;
+            write_inst_mem_addr_reg <= write_inst_mem_addr_next;
+            addr_reg_bank_read_reg <= addr_reg_bank_read_next;
+            addr_data_mem_read_reg <= addr_data_mem_read_next;
+
+            counter <= counter_next; //SIM
+        end 
+    end
+            
+// FSMD next-state logic
+    always @* 
+    begin 
+        state_next = state_reg; 
+
+        working_flag_next = working_flag_reg;
+        write_inst_mem_flag_next = write_inst_mem_flag_reg;
+        write_inst_mem_bus_next = write_inst_mem_bus_reg;
+        write_inst_mem_addr_next = write_inst_mem_addr_reg;
+        addr_reg_bank_read_next = addr_reg_bank_read_reg;
+        addr_data_mem_read_next = addr_data_mem_read_reg;
+        
+        counter_next = counter;
+        case (state_reg) 
+            BEGINNING: 
+            if (rx) begin
+                state_next = WRITE_INSTRUCTIONS;
+                write_inst_mem_flag_next = 1'b1;
+            end
+            WRITE_INSTRUCTIONS:
+            begin
+            write_inst_mem_addr_next = counter * 4;
+            case (counter)
+            6'd0: write_inst_mem_bus_next = 32'b00100000000010000000000000001010;
+            6'd1: write_inst_mem_bus_next = 32'b00100000000010010000000000010100;
+            6'd2: write_inst_mem_bus_next = 32'b00100000000010100000000000011110;
+            6'd3: write_inst_mem_bus_next = 32'b00111100000010111010101111001101;
+            6'd4: write_inst_mem_bus_next = 32'b00100000000011000000000001100100;
+            6'd5: write_inst_mem_bus_next = 32'b10101111101011000000000000000000;
+            6'd6: write_inst_mem_bus_next = 32'b10000011101011010000000000000000;
+            6'd7: write_inst_mem_bus_next = 32'b00000001101010010111000000100001;
+            6'd8: write_inst_mem_bus_next = 32'b00000001000010010111100000100100;
+            6'd9: write_inst_mem_bus_next = 32'b00000001000010011100000000100101;
+            6'd10: write_inst_mem_bus_next = 32'b00000011000011101100100000100110;
+            6'd11: write_inst_mem_bus_next = 32'b00000001110110011000000000100111;
+            6'd12: write_inst_mem_bus_next = 32'b10100111101011100000000000000100;
+            6'd13: write_inst_mem_bus_next = 32'b10000111101100010000000000000100;
+            6'd14: write_inst_mem_bus_next = 32'b00000010001010101001000000101010;
+            6'd15: write_inst_mem_bus_next = 32'b00000000000010001001100010000000;
+            6'd16: write_inst_mem_bus_next = 32'b00000000000100111010000001000010;
+            6'd17: write_inst_mem_bus_next = 32'b00000000000010101010100001000011;
+            6'd18: write_inst_mem_bus_next = 32'b00000001000101011011000000000100;
+            6'd19: write_inst_mem_bus_next = 32'b00000001000101101011100000000110;
+            6'd20: write_inst_mem_bus_next = 32'b00000001001101011000000000000111;
+            6'd21: write_inst_mem_bus_next = 32'b00110111000100000000000000001111;
+            6'd22: write_inst_mem_bus_next = 32'b10101111101100000000000000001000;
+            6'd23: write_inst_mem_bus_next = 32'b10001111101100000000000000001000;
+            6'd24: write_inst_mem_bus_next = 32'b00111010000100010000000011111111;
+            6'd25: write_inst_mem_bus_next = 32'b00100000000010000000000000000011;
+            6'd26: write_inst_mem_bus_next = 32'b00100000000010110000000000001110;
+            6'd27: write_inst_mem_bus_next = 32'b00100001000010001111111111111111;
+            6'd28: write_inst_mem_bus_next = 32'b00010001000000000000000000000010;
+            6'd29: write_inst_mem_bus_next = 32'b00100001001010010000000000000001;
+            6'd30: write_inst_mem_bus_next = 32'b00001000000000000000000000011010;
+            6'd31: write_inst_mem_bus_next = 32'b00000001010010110101000000100011;
+            6'd32: write_inst_mem_bus_next = 32'b00100000000010110000000000000010;
+            6'd33: write_inst_mem_bus_next = 32'b00100001011010111111111111111111;
+            6'd34: write_inst_mem_bus_next = 32'b00010101011000001111111111111110;
+            6'd35: write_inst_mem_bus_next = 32'b00100001100011000000000000000001;
+            6'd36: write_inst_mem_bus_next = 32'b10010011101011010000000000000000;
+            6'd37: write_inst_mem_bus_next = 32'b00100001101011100000000000110010;
+            6'd38: write_inst_mem_bus_next = 32'b10010111101011110000000000000100;
+            6'd39: write_inst_mem_bus_next = 32'b00000001111011101100000000100011;
+            6'd40: write_inst_mem_bus_next = 32'b10011111101110010000000000001000;
+            6'd41: write_inst_mem_bus_next = 32'b00101011001100000000000000110010;
+            6'd42: write_inst_mem_bus_next = 32'b00001100000000000000000000101110;
+            6'd43: write_inst_mem_bus_next = 32'b00100010001100010000000000000001;
+            6'd44: write_inst_mem_bus_next = 32'b00001000000000000000000000111111;
+            6'd45: write_inst_mem_bus_next = 32'b00100010010100100000000000000001;
+            6'd46: write_inst_mem_bus_next = 32'b00100011111110010000000000000000;
+            6'd47: write_inst_mem_bus_next = 32'b00100001000010000000000000000101;
+            6'd48: write_inst_mem_bus_next = 32'b00001100000000000000000000110101;
+            6'd49: write_inst_mem_bus_next = 32'b00100001001010010000000000000010;
+            6'd50: write_inst_mem_bus_next = 32'b00100011001111110000000000000000;
+            6'd51: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
+            6'd52: write_inst_mem_bus_next = 32'b00100001010010100000000000000010;
+            6'd53: write_inst_mem_bus_next = 32'b10100111101110000000000000001010;
+            6'd54: write_inst_mem_bus_next = 32'b10100111101100110000000000001101;
+            6'd55: write_inst_mem_bus_next = 32'b00100001011010110000000000001010;
+            6'd56: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
+            6'd57: write_inst_mem_bus_next = 32'b00100001100011000000000000000010;
+            6'd58: write_inst_mem_bus_next = 32'b00100000000111110000000001100100;
+            6'd59: write_inst_mem_bus_next = 32'b00000011111000001100100000001001;
+            6'd60: write_inst_mem_bus_next = 32'b00100001101011010000000000000001;
+            6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
+            6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
+            6'd63:
+            begin
+                state_next = START_PROCESOR;
+                write_inst_mem_flag_next = 1'b0;
+                working_flag_next = 1'b1;
+            end
+            endcase
+            counter_next = counter + 1;
+            end
+            // WAIT_START:
+            // begin
+
+            // end
+            START_PROCESOR:
+            begin
+                if (in_current_PC_val >= write_inst_mem_addr_reg) begin
+                    state_next = SEND_INFO_1;
+                    working_flag_next = 1'b0;
+                end
+            end
+            SEND_INFO_1:
+            begin
+                state_next = SEND_INFO_1; //Bucle sobre si
+            end
+            // EXECT_INSTRUCTION:
+            // begin
+
+            // end
+            // SEND_INFO_2:
+            // begin
+
+            // end
+            // GOOD_BYE:
+            // begin
+
+            // end
+        endcase 
+    end
+        
+    assign out_working_flag = working_flag_reg;
+    assign out_write_inst_mem_flag = write_inst_mem_flag_reg;
+    assign out_write_inst_mem_bus = write_inst_mem_bus_reg;
+    assign out_write_inst_mem_addr = write_inst_mem_addr_reg;
+    assign out_addr_reg_bank_read = addr_reg_bank_read_reg;
+    assign out_addr_data_mem_read = addr_data_mem_read_reg;
+
+endmodule

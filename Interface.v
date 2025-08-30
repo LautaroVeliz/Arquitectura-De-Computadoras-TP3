@@ -1,0 +1,56 @@
+`timescale 1ns / 1ps
+
+module Interface
+(   
+    input   wire        clk, reset, rx,
+
+    output  wire        tx
+);
+
+wire [31:0] PC_val_out_mips;
+wire [31:0] reg_bank_debug_val;
+wire [31:0] data_mem_debug_val;
+wire working_flag;
+wire inst_mem_write_flag;
+wire [31:0] inst_mem_write_inst_bus;
+wire [31:0] inst_mem_write_addr;
+wire [4:0] reg_bank_debug_addr;
+wire [31:0] data_mem_debug_addr;
+
+Processor #()
+mips (
+    .clk(clk),
+    .reset(reset),
+
+    .in_working_flag(working_flag),
+    .in_inst_mem_write_addr(inst_mem_write_addr),
+    .in_inst_mem_write_inst_bus(inst_mem_write_inst_bus),
+    .in_inst_mem_write_flag(inst_mem_write_flag),
+    .in_reg_bank_debug_addr(reg_bank_debug_addr),
+    .in_data_mem_debug_addr(data_mem_debug_addr),
+
+    .out_PC_val(PC_val_out_mips),
+    .out_reg_bank_debug_val(reg_bank_debug_val),
+    .out_data_mem_debug_val(data_mem_debug_val)
+);
+
+DebugUnit #()
+debug_unit (
+    .clk(clk),
+    .reset(reset),
+
+    .rx(rx),
+    .in_current_PC_val(PC_val_out_mips),
+    .in_reg_bank_val_read(reg_bank_debug_val),
+    .in_data_mem_read(data_mem_debug_val),
+
+    .out_working_flag(working_flag),
+    .out_write_inst_mem_flag(inst_mem_write_flag),
+    .out_write_inst_mem_bus(inst_mem_write_inst_bus),
+    .out_write_inst_mem_addr(inst_mem_write_addr),
+    .out_addr_reg_bank_read(reg_bank_debug_addr),
+    .out_addr_data_mem_read(data_mem_debug_addr),
+    .tx(tx)
+);
+
+endmodule
