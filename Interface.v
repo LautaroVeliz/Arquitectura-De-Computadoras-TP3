@@ -4,7 +4,7 @@ module Interface
 (   
     input   wire        clk, reset, rx,
 
-    output  wire        tx
+    output  wire [31:0]       tx
 );
 
 wire [31:0] PC_val_out_mips;

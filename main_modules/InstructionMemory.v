@@ -21,19 +21,17 @@ reg [7:0] reg_memory [MEMORY_SIZE-1:0];   // Matriz de memoria
 
 always @(posedge clk)
 begin
-    if (in_write_flag) begin
-        reg_memory[in_write_addr]   <= in_write_inst_bus[7:0];
-        reg_memory[in_write_addr+1] <= in_write_inst_bus[15:8];
-        reg_memory[in_write_addr+2] <= in_write_inst_bus[23:16];
-        reg_memory[in_write_addr+3] <= in_write_inst_bus[31:24];
-    end
-end
-
-// Vaciar memoria en reset
-always @(posedge reset)
-begin
-    for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
-        reg_memory[i] <= 0;
+    if (reset) begin
+        for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
+            reg_memory[i] <= 0;
+        end
+    end else begin
+        if (in_write_flag) begin
+            reg_memory[in_write_addr]   <= in_write_inst_bus[7:0];
+            reg_memory[in_write_addr+1] <= in_write_inst_bus[15:8];
+            reg_memory[in_write_addr+2] <= in_write_inst_bus[23:16];
+            reg_memory[in_write_addr+3] <= in_write_inst_bus[31:24];
+        end
     end
 end
 

@@ -24,17 +24,15 @@ reg [31:0] internal_registers_reg [31:0];   // Arreglo de 32 registros de 32 bit
 always @(negedge clk)
 begin
 // Escribir registros
-    if (in_read_write_flag)
-        internal_registers_reg[in_addr_write] <= in_write_bus;
-end 
-
-// Limpiar banco de registros en reset
-always @(posedge reset)
-begin
-    for (i = 0; i < 32; i = i + 1) begin
-        internal_registers_reg[i] <= 0;
+    if (reset) begin
+        for (i = 0; i < 32; i = i + 1) begin
+            internal_registers_reg[i] <= 0;
+        end
+    end else begin
+        if (in_read_write_flag)
+            internal_registers_reg[in_addr_write] <= in_write_bus;
     end
-end
+end 
 
 // Asignacion de los registros seleccionados a los buses
 assign out_reg_val_a        = internal_registers_reg[in_addr_a];
