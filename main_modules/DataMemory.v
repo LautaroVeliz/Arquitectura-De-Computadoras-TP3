@@ -27,27 +27,26 @@ reg [7:0]   data_memory_regs [MEMORY_SIZE-1:0]; // Registroa de memoria
 
 always @(posedge clk)
 begin
-    // Casos de escritura en memoria
-    case(in_mem_write)
-        SB : data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
-        SH : begin
-                data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
-                data_memory_regs[in_addr_data_read_write+1] <= in_data_write[15:8];
-            end
-        SW : begin
-                data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
-                data_memory_regs[in_addr_data_read_write+1] <= in_data_write[15:8];
-                data_memory_regs[in_addr_data_read_write+2] <= in_data_write[23:16];
-                data_memory_regs[in_addr_data_read_write+3] <= in_data_write[31:24];
-            end
-    endcase
-end
-
-always @(posedge reset)
-begin
-    // Todos los registros van a 0 al reinicio
-    for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
-        data_memory_regs[i] <= 0;
+    if (reset) begin
+        // Todos los registros van a 0 al reinicio
+        for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
+            data_memory_regs[i] <= 0;
+        end
+    end else begin
+        // Casos de escritura en memoria
+        case(in_mem_write)
+            SB : data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
+            SH : begin
+                    data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
+                    data_memory_regs[in_addr_data_read_write+1] <= in_data_write[15:8];
+                end
+            SW : begin
+                    data_memory_regs[in_addr_data_read_write]   <= in_data_write[7:0];
+                    data_memory_regs[in_addr_data_read_write+1] <= in_data_write[15:8];
+                    data_memory_regs[in_addr_data_read_write+2] <= in_data_write[23:16];
+                    data_memory_regs[in_addr_data_read_write+3] <= in_data_write[31:24];
+                end
+        endcase
     end
 end
 
