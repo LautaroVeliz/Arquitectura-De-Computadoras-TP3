@@ -110,7 +110,7 @@ wire        w_load_risk_flag; // Bandera de aviso para generar burbuja por caso 
 
 // --------------------------------------------- MODULOS ----------------------------------------------------
 // -- IF --
-InstructionMemory #(.MEMORY_SIZE(32)) 
+InstructionMemory #() 
 ins_memory (
     .clk (clk),             // Clock
     .reset (reset),         // Reset
@@ -166,7 +166,7 @@ alu (
 );
 
 // --------------------------------------------- M ----------------------------------------------------------
-DataMemory #()
+DataMemory #(.MEMORY_SIZE(32))
 data_memory (
     .clk(clk),                  // Clock
     .reset(reset),              // Reset
