@@ -30,12 +30,12 @@ begin
 end
 
 // Vaciar memoria en reset
-// always @(posedge reset)
-// begin
-//     for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
-//         reg_memory[i] <= 0;
-//     end
-// end
+always @(posedge reset)
+begin
+    for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
+        reg_memory[i] <= 0;
+    end
+end
 
 assign out_data_read = {reg_memory[in_addr_read+3], reg_memory[in_addr_read+2], reg_memory[in_addr_read+1], reg_memory[in_addr_read]};    // Asignacion de la instruccion en salida
 
