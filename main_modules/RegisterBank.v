@@ -29,12 +29,12 @@ begin
 end 
 
 // Limpiar banco de registros en reset
-// always @(posedge reset)
-// begin
-//     for (i = 0; i < 32; i = i + 1) begin
-//         internal_registers_reg[i] <= 0;
-//     end
-// end
+always @(posedge reset)
+begin
+    for (i = 0; i < 32; i = i + 1) begin
+        internal_registers_reg[i] <= 0;
+    end
+end
 
 // Asignacion de los registros seleccionados a los buses
 assign out_reg_val_a        = internal_registers_reg[in_addr_a];

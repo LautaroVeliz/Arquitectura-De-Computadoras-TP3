@@ -48,14 +48,6 @@ begin
     endcase
 end
 
-// always @(negedge clk)
-// begin
-//     // Lectura de la memoria de datos
-//     if (in_mem_read)
-//         data_read_reg <= {data_memory_regs[in_addr_data_read_write+3], data_memory_regs[in_addr_data_read_write+2], data_memory_regs[in_addr_data_read_write+1], data_memory_regs[in_addr_data_read_write]};
-
-// end
-
 always @(posedge reset)
 begin
     // Todos los registros van a 0 al reinicio
