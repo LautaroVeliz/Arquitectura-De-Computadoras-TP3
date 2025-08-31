@@ -2,17 +2,20 @@
 
 `include "jumps_types.vh"
 
-module Processor
+module Processor#(
+    parameter DATA_MEM_BUS_ADDR_SIZE = 5,
+    parameter INST_MEM_BUS_ADDR_SIZE = 9
+)
 (
     input   wire        clk,
     input   wire        reset,
 
     input   wire            in_working_flag,
-    input   wire    [31:0]  in_inst_mem_write_addr,
+    input   wire    [INST_MEM_BUS_ADDR_SIZE-1:0]  in_inst_mem_write_addr,
     input   wire    [31:0]  in_inst_mem_write_inst_bus,
     input   wire            in_inst_mem_write_flag,
     input   wire    [4:0]   in_reg_bank_debug_addr,
-    input   wire    [31:0]  in_data_mem_debug_addr,
+    input   wire    [DATA_MEM_BUS_ADDR_SIZE-1:0]  in_data_mem_debug_addr,
 
     output  wire    [31:0]  out_PC_val,
     output  wire    [31:0]  out_reg_bank_debug_val,
@@ -110,14 +113,15 @@ wire        w_load_risk_flag; // Bandera de aviso para generar burbuja por caso 
 
 // --------------------------------------------- MODULOS ----------------------------------------------------
 // -- IF --
-InstructionMemory #() 
+// BUS_ADDR_SIZE(9) = 512 instrucciones 
+InstructionMemory #(.BUS_ADDR_SIZE(INST_MEM_BUS_ADDR_SIZE))
 ins_memory (
     .clk (clk),             // Clock
     .reset (reset),         // Reset
     .in_write_flag(in_inst_mem_write_flag),      // 1: Escribir
     .in_write_inst_bus(in_inst_mem_write_inst_bus),  // Bus de Escritura de instrucciones
-    .in_write_addr(in_inst_mem_write_addr),      // Bus de direccionamiento de Escritura de instrucciones
-    .in_addr_read(PC_reg),         // Bus de direccionamiento de Lectura de instrucciones
+    .in_write_addr(in_inst_mem_write_addr[INST_MEM_BUS_ADDR_SIZE-1:0]),      // Bus de direccionamiento de Escritura de instrucciones
+    .in_addr_read(PC_reg[INST_MEM_BUS_ADDR_SIZE-1:0]),         // Bus de direccionamiento de Lectura de instrucciones
     
     .out_data_read(w_intr_mem_data_read)    // Data Read 
 );
@@ -166,7 +170,9 @@ alu (
 );
 
 // --------------------------------------------- M ----------------------------------------------------------
-DataMemory #(.MEMORY_SIZE(32))
+//.MEMORY_SIZE(32) 
+// BUS_ADDR_SIZE(5) = 32 bytes en memoria 
+DataMemory #(.BUS_ADDR_SIZE(DATA_MEM_BUS_ADDR_SIZE))
 data_memory (
     .clk(clk),                  // Clock
     .reset(reset),              // Reset
@@ -174,8 +180,8 @@ data_memory (
     .in_mem_read(m_ctrl_flags_EX_M_reg[2]),    // Flag de Lectura
     .in_mem_write(m_ctrl_flags_EX_M_reg[1:0]),  // Flag de Escritura
     .in_data_write(rt_val_EX_M_reg),                // Bus de Escritura
-    .in_addr_data_read_write(pc_result_EX_M_reg),            // Bus de direccionamiento
-    .in_addr_data_debug_read(in_data_mem_debug_addr),
+    .in_addr_data_read_write(pc_result_EX_M_reg[DATA_MEM_BUS_ADDR_SIZE-1:0]),            // Bus de direccionamiento
+    .in_addr_data_debug_read(in_data_mem_debug_addr[DATA_MEM_BUS_ADDR_SIZE-1:0]),
 
     .out_data_read(w_bus_data_mem_read_M),                 // Bus de salida
     .out_data_debug_read(out_data_mem_debug_val)
@@ -213,7 +219,7 @@ short_circuit_unit (
 //----------------------------------------CONTROL PRINCIPAL---------------------------------------
 MainControl #() 
 main_ctr (
-    .clk (clk),
+    //.clk (clk),
     .reset (reset),
 
     .in_rs_rt_equal_flag (w_rs_rt_eq),

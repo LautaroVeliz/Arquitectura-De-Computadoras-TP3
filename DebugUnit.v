@@ -1,22 +1,25 @@
 `timescale 1ns / 1ps
 
-module DebugUnit
-    (   
-        input   wire        clk, reset,
-    
-        input   wire        rx,
-        input   wire [31:0] in_current_PC_val,
-        input   wire [31:0] in_reg_bank_val_read,
-        input   wire [31:0] in_data_mem_read,
+module DebugUnit#(
+    parameter DATA_MEM_BUS_ADDR_SIZE = 5,
+    parameter INST_MEM_BUS_ADDR_SIZE = 9
+)
+(   
+    input   wire        clk, reset,
 
-        output  wire        out_working_flag,
-        output  wire        out_write_inst_mem_flag,
-        output  wire [31:0] out_write_inst_mem_bus,  
-        output  wire [31:0] out_write_inst_mem_addr,
-        output  wire [4:0]  out_addr_reg_bank_read,
-        output  wire [31:0] out_addr_data_mem_read,
-        output  wire [31:0] tx // Debe ser un bit
-    );
+    input   wire        rx,
+    input   wire [31:0] in_current_PC_val,
+    input   wire [31:0] in_reg_bank_val_read,
+    input   wire [31:0] in_data_mem_read,
+
+    output  wire        out_working_flag,
+    output  wire        out_write_inst_mem_flag,
+    output  wire [31:0] out_write_inst_mem_bus,  
+    output  wire [INST_MEM_BUS_ADDR_SIZE-1:0] out_write_inst_mem_addr,
+    output  wire [4:0]  out_addr_reg_bank_read,
+    output  wire [DATA_MEM_BUS_ADDR_SIZE-1:0] out_addr_data_mem_read,
+    output  wire [31:0] tx // Debe ser un bit
+);
 
     localparam [2 : 0] 
         BEGINNING           = 3'b000, 
@@ -36,15 +39,15 @@ module DebugUnit
     reg         working_flag_reg, working_flag_next;
     reg         write_inst_mem_flag_reg, write_inst_mem_flag_next;
     reg [31:0]  write_inst_mem_bus_reg, write_inst_mem_bus_next;
-    reg [31:0]  write_inst_mem_addr_reg, write_inst_mem_addr_next;
+    reg [INST_MEM_BUS_ADDR_SIZE-1:0]  write_inst_mem_addr_reg, write_inst_mem_addr_next;
     reg [4:0]   addr_reg_bank_read_reg, addr_reg_bank_read_next;
-    reg [31:0]  addr_data_mem_read_reg, addr_data_mem_read_next;
+    reg [DATA_MEM_BUS_ADDR_SIZE-1:0]  addr_data_mem_read_reg, addr_data_mem_read_next;
 
-    reg [32:0]  counter, counter_next; //SIM
+    reg [INST_MEM_BUS_ADDR_SIZE - 3:0]  counter, counter_next; //SIM 
 
     // Enviar info
     reg [1:0] sel_info, sel_info_next;
-    reg [5:0] counter2, counter2_next;
+    reg [5:0] counter2, counter2_next; // Poner en linea con DATA_MEM_BUS_ADDR_SIZE
 
 // FSMD state & data registers 
     always @( posedge clk , posedge reset)

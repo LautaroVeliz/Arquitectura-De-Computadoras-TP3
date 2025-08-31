@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module DataMemory#(
-    parameter MEMORY_SIZE = 512
+    parameter BUS_ADDR_SIZE = 5
 )
 (
     input   wire        clk,                        // Clock
@@ -10,8 +10,8 @@ module DataMemory#(
     input   wire        in_mem_read,                // Flag de Lectura
     input   wire [1:0]  in_mem_write,               // Flag de Escritura
     input   wire [31:0] in_data_write,              // Bus de Escritura
-    input   wire [31:0] in_addr_data_read_write,    // Bus de direccionamiento
-    input   wire [31:0] in_addr_data_debug_read,    // Direccion del dato a leer en modo debug
+    input   wire [BUS_ADDR_SIZE-1:0] in_addr_data_read_write,    // Bus de direccionamiento
+    input   wire [BUS_ADDR_SIZE-1:0] in_addr_data_debug_read,    // Direccion del dato a leer en modo debug
 
     output  wire [31:0] out_data_read,              // Bus de salida
     output  wire [31:0] out_data_debug_read         // Bus del dato a leer en modo debug
@@ -23,13 +23,13 @@ localparam SW   = 2'b11; // Valor de in_mem_write para el cual se guarda una pal
 
 integer i;
 
-reg [7:0]   data_memory_regs [MEMORY_SIZE-1:0]; // Registroa de memoria
+reg [7:0]   data_memory_regs [(2**BUS_ADDR_SIZE)-1:0]; // Registroa de memoria
 
 always @(posedge clk)
 begin
     if (reset) begin
         // Todos los registros van a 0 al reinicio
-        for (i = 0; i < MEMORY_SIZE; i = i + 1) begin
+        for (i = 0; i < (2**BUS_ADDR_SIZE); i = i + 1) begin
             data_memory_regs[i] <= 0;
         end
     end else begin

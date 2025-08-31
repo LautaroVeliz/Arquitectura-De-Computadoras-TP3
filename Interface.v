@@ -1,6 +1,9 @@
 `timescale 1ns / 1ps
 
-module Interface
+module Interface#(
+    parameter DATA_MEM_BUS_ADDR_SIZE = 5,
+    parameter INST_MEM_BUS_ADDR_SIZE = 9
+)
 (   
     input   wire        clk, reset, rx,
 
@@ -13,9 +16,9 @@ wire [31:0] data_mem_debug_val;
 wire working_flag;
 wire inst_mem_write_flag;
 wire [31:0] inst_mem_write_inst_bus;
-wire [31:0] inst_mem_write_addr;
+wire [INST_MEM_BUS_ADDR_SIZE-1:0] inst_mem_write_addr;
 wire [4:0] reg_bank_debug_addr;
-wire [31:0] data_mem_debug_addr;
+wire [DATA_MEM_BUS_ADDR_SIZE-1:0] data_mem_debug_addr;
 
 Processor #()
 mips (
