@@ -99,6 +99,7 @@ module DebugUnit
 
         sel_info_next = sel_info;
         counter2_next = counter2;
+        tx_next = tx_reg;
         case (state_reg) 
             BEGINNING: 
             if (rx) begin
