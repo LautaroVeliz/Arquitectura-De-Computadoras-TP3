@@ -5,7 +5,7 @@
 
 module MainControl
 (
-    input   wire        clk,        // Clock
+    //input   wire        clk,        // Clock
     input   wire        reset,      // Reset
 
     input   wire        in_rs_rt_equal_flag,   // rs == rt ? 1: si son iguales, 0: si no lo son
