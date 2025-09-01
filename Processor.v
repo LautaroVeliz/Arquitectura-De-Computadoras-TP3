@@ -147,7 +147,7 @@ reg_bank (
 // ---------- EX -----
 ALUControl #() 
 alu_ctrl (
-    .clk (clk),         // Clock
+    //.clk (clk),         // Clock
     .reset (reset),     // Reset
 
     .in_function_code (ext_ins_ID_EX_reg[5:0]),// Entrada del codigo de operacion de la ALU
@@ -158,7 +158,7 @@ alu_ctrl (
 
 ALU #() 
 alu (
-    .clk (clk),         // Clock
+    //.clk (clk),         // Clock
     .reset (reset),     // Reset
 
     .in_alu_ctrl (w_alu_ctrl_code),// Entrada del codigo de operacion de la ALU
@@ -190,7 +190,7 @@ data_memory (
 //---------------------------------------------- SHORT CIRCUIT UNIT ----------------------------------------------
 ShortCircuitUnit #() 
 short_circuit_unit (
-    .clk (clk),
+    //.clk (clk),
     .reset (reset),
 
     .in_addr_rs_reg_id(IF_ID_instruction_reg [25:21]),
