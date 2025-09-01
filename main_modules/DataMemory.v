@@ -46,6 +46,7 @@ begin
                     data_memory_regs[in_addr_data_read_write+2] <= in_data_write[23:16];
                     data_memory_regs[in_addr_data_read_write+3] <= in_data_write[31:24];
                 end
+            default: ;
         endcase
     end
 end
