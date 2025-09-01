@@ -7,9 +7,12 @@ module Interface#(
 (   
     input   wire        clk, reset, rx,
 
-    output  wire [31:0]       tx
+    //output  
+    // output  wire        tx1,
+    output  wire        tx,
+    output  wire [2:0] out_state
 );
-
+//wire [31:0] tx;
 wire [31:0] PC_val_out_mips;
 wire [31:0] reg_bank_debug_val;
 wire [31:0] data_mem_debug_val;
@@ -53,7 +56,10 @@ debug_unit (
     .out_write_inst_mem_addr(inst_mem_write_addr),
     .out_addr_reg_bank_read(reg_bank_debug_addr),
     .out_addr_data_mem_read(data_mem_debug_addr),
-    .tx(tx)
+    .tx(tx),
+    .out_state(out_state)
 );
+
+//assign tx1 = tx[0];
 
 endmodule
