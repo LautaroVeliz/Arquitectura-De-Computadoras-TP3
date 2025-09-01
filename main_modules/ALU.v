@@ -7,7 +7,7 @@ module ALU #(
     parameter CTR_BUS = 4
 )
 (
-    input   wire                        clk,
+    //input   wire                        clk,
     input   wire                        reset,
 
     input   wire [DATA_BUS-1:0]         in_data_a,
