@@ -8,7 +8,7 @@ module ALUControl#(
     parameter CTR_BUS = 4
 )
 (
-    input   wire        clk,
+    //input   wire        clk,
     input   wire        reset,
 
     input   wire [2:0]  in_alu_op_type,     // Codigo de tipo de operación

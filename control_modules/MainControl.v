@@ -47,6 +47,7 @@ begin
                         ctrl_flags_reg   = 14'b10000000000011;
                         jump_type_selector_reg    = 2'b11;
                     end
+                    default: ctrl_flags_reg   = 14'd0;
                     endcase
                 end
                 `MIPS_J     :
@@ -83,6 +84,7 @@ begin
                 `MIPS_SH    : ctrl_flags_reg   = 14'b00111101000000;
                 `MIPS_SW    : ctrl_flags_reg   = 14'b00111101100000;
                 `MIPS_LW, `MIPS_LWU : ctrl_flags_reg   = 14'b00111110000010;
+                default: ctrl_flags_reg   = 14'd0;
             endcase
         end
     end

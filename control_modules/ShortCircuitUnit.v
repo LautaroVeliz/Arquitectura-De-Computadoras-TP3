@@ -2,7 +2,7 @@
 
 module ShortCircuitUnit
 (
-    input   wire        clk,                        // Clock
+    //input   wire        clk,                        // Clock
     input   wire        reset,                      // Reset
 
     input   wire [4:0]  in_addr_rs_reg_id,              // Direccion del registro rs usado en la etapa ID
