@@ -18,7 +18,10 @@ module DebugUnit#(
     output  wire [INST_MEM_BUS_ADDR_SIZE-1:0] out_write_inst_mem_addr,
     output  wire [4:0]  out_addr_reg_bank_read,
     output  wire [DATA_MEM_BUS_ADDR_SIZE-1:0] out_addr_data_mem_read,
-    output  wire [31:0] tx // Debe ser un bit
+    output  wire tx,
+    // Borrar
+    // output  wire [31:0] tx, // Debe ser un bit
+    output  wire [2:0] out_state
 );
 
     localparam [2 : 0] 
@@ -35,6 +38,8 @@ module DebugUnit#(
     // state_reg y state_next: estados actual y siguiente de la maquina de estado
     reg [2:0]   state_reg, state_next;
     reg [31:0]  tx_reg, tx_next;
+    
+    assign out_state = state_reg;
 
     reg         working_flag_reg, working_flag_next;
     reg         write_inst_mem_flag_reg, write_inst_mem_flag_next;
@@ -47,10 +52,11 @@ module DebugUnit#(
 
     // Enviar info
     reg [1:0] sel_info, sel_info_next;
-    reg [5:0] counter2, counter2_next; // Poner en linea con DATA_MEM_BUS_ADDR_SIZE
+    reg [5:0] reg_counter, reg_counter_next; 
+    reg [DATA_MEM_BUS_ADDR_SIZE - 3:0] mem_data_counter, mem_data_counter_next; // Poner en linea con DATA_MEM_BUS_ADDR_SIZE
 
 // FSMD state & data registers 
-    always @( posedge clk , posedge reset)
+    always @( posedge clk )
     begin
         if (reset) begin 
             state_reg <= BEGINNING;
@@ -64,7 +70,8 @@ module DebugUnit#(
 
             counter <= 6'b0;//SIM
             sel_info <= 0;
-            counter2 <= 0;
+            reg_counter <= 0;
+            mem_data_counter <= 0;
 
             tx_reg <= 0;
         end else begin 
@@ -80,7 +87,8 @@ module DebugUnit#(
 
             counter <= counter_next; //SIM
             sel_info <= sel_info_next;
-            counter2 <= counter2_next;
+            reg_counter <= reg_counter_next;
+            mem_data_counter <= mem_data_counter_next;
 
             tx_reg <= tx_next;
         end 
@@ -101,13 +109,18 @@ module DebugUnit#(
         counter_next = counter;
 
         sel_info_next = sel_info;
-        counter2_next = counter2;
+        reg_counter_next = reg_counter;
+        mem_data_counter_next = mem_data_counter;
         tx_next = tx_reg;
         case (state_reg) 
             BEGINNING: 
             if (rx) begin
                 state_next = WRITE_INSTRUCTIONS;
                 write_inst_mem_flag_next = 1'b1;
+            end
+            WAIT_START:
+            begin
+                state_next = GOOD_BYE;
             end
             WRITE_INSTRUCTIONS:
             begin
@@ -176,7 +189,7 @@ module DebugUnit#(
             6'd60: write_inst_mem_bus_next = 32'b00100001101011010000000000000001;
             6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
             6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
-            6'd63:
+            default:
             begin
                 state_next = START_PROCESOR;
                 write_inst_mem_flag_next = 1'b0;
@@ -198,37 +211,36 @@ module DebugUnit#(
             end
             SEND_INFO_1:
             begin
-//             out_addr_reg_bank_read
-//              out_addr_data_mem_read
-
             case(sel_info)
-            2'b00: //regs
+                2'b00: //regs
+                begin
+                    addr_reg_bank_read_next = reg_counter;
+                    tx_next = in_reg_bank_val_read;
+                    if (reg_counter == 5'd31)  begin
+                        sel_info_next = 2'b01;
+                    end
+                end
+                2'b01: //datamem
+                begin
+                    addr_data_mem_read_next = mem_data_counter * 4;
+                    tx_next = in_data_mem_read;
+                    if (mem_data_counter == ({DATA_MEM_BUS_ADDR_SIZE{1'b0}} + 3'b111))  begin
+                        sel_info_next = 2'b10;
+                    end
+                end
+                default: state_next = GOOD_BYE;
+            endcase    
+            reg_counter_next = reg_counter + 1;       
+            mem_data_counter_next = mem_data_counter + 1;    
+            end
+            EXECT_INSTRUCTION:
             begin
-            addr_reg_bank_read_next = counter2;
-            tx_next = in_reg_bank_val_read;
-            if (counter2 == 5'd31) sel_info_next = 2'b01;
+                state_next = GOOD_BYE;
             end
-            2'b01: //datamem
+            SEND_INFO_2:
             begin
-            addr_data_mem_read_next = counter2 * 4;
-            tx_next = in_data_mem_read;
-            if (counter2 == 5'd7) sel_info_next = 2'b10;
+                state_next = GOOD_BYE;
             end
-            2'b10: //regs
-            begin
-            state_next = GOOD_BYE;
-            end
-            endcase
-            counter2_next = counter2 + 1;                
-            end
-            // EXECT_INSTRUCTION:
-            // begin
-
-            // end
-            // SEND_INFO_2:
-            // begin
-
-            // end
             GOOD_BYE:
             begin
                 state_next = GOOD_BYE;
