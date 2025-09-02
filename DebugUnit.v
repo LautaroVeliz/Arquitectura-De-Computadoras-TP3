@@ -60,7 +60,7 @@ module DebugUnit#(
     //************************************************
     
     // Parámetros del debouncer (para 100MHz clock)
-    localparam DEBOUNCE_COUNT = 20'd100; // ~10ms de debounce
+    localparam DEBOUNCE_COUNT = 20'd10; // ~10ms de debounce
     
     // Registros para el debouncer
     reg [19:0] debounce_counter;
@@ -251,7 +251,10 @@ module DebugUnit#(
                     6'd59: write_inst_mem_bus_next = 32'b00000011111000001100100000001001;
                     6'd60: write_inst_mem_bus_next = 32'b00100001101011010000000000000001;
                     6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
-                    6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
+                    6'd62: begin 
+                        write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
+                        write_inst_mem_flag_next = 1'b0;
+                    end
                     default:
                     begin
                         //************************************************
@@ -259,7 +262,7 @@ module DebugUnit#(
                         //************************************************
                         if (rx_pulse) begin
                             state_next = WAIT_START; // Cambiado para esperar el próximo pulso
-                            write_inst_mem_flag_next = 1'b0;
+                            
                         end
                         //************************************************
                     end
@@ -292,8 +295,9 @@ module DebugUnit#(
                 if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
                     if (rx_pulse) begin
                         state_next = SEND_INFO_1;
-                        working_flag_next = 1'b0;
+                        
                     end
+                    working_flag_next = 1'b0;
                     //************************************************
                 end
             end
