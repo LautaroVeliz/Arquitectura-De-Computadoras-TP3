@@ -11,6 +11,7 @@ module Interface#(
     // output  wire        tx1,
     output  wire        tx,
     output  wire [2:0] out_state
+    
 );
 //wire [31:0] tx;
 wire [31:0] PC_val_out_mips;
@@ -22,11 +23,23 @@ wire [31:0] inst_mem_write_inst_bus;
 wire [INST_MEM_BUS_ADDR_SIZE-1:0] inst_mem_write_addr;
 wire [4:0] reg_bank_debug_addr;
 wire [DATA_MEM_BUS_ADDR_SIZE-1:0] data_mem_debug_addr;
+wire w_clk_25;
+wire locked;
+
+wire rst;
+assign rst = reset | ~locked;
+
+clk_wiz_25MHZ clk_25(
+    .clk_in1(clk),
+    .reset(reset),
+    .clk_out1(w_clk_25),
+    .locked(locked)
+);
 
 Processor #()
 mips (
-    .clk(clk),
-    .reset(reset),
+    .clk(w_clk_25),
+    .reset(rst),
 
     .in_working_flag(working_flag),
     .in_inst_mem_write_addr(inst_mem_write_addr),
@@ -42,8 +55,8 @@ mips (
 
 DebugUnit #()
 debug_unit (
-    .clk(clk),
-    .reset(reset),
+    .clk(w_clk_25),
+    .reset(rst),
 
     .rx(rx),
     .in_current_PC_val(PC_val_out_mips),
