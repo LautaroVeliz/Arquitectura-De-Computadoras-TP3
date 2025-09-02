@@ -11,6 +11,8 @@ module DebugUnit#(
     input   wire [31:0] in_current_PC_val,
     input   wire [31:0] in_reg_bank_val_read,
     input   wire [31:0] in_data_mem_read,
+    input   wire        tx_done,
+    input   wire        rx_done,
 
     output  wire        out_working_flag,
     output  wire        out_write_inst_mem_flag,
@@ -18,9 +20,8 @@ module DebugUnit#(
     output  wire [INST_MEM_BUS_ADDR_SIZE-1:0] out_write_inst_mem_addr,
     output  wire [4:0]  out_addr_reg_bank_read,
     output  wire [DATA_MEM_BUS_ADDR_SIZE-1:0] out_addr_data_mem_read,
-    output  wire tx,
-    // Borrar
-    // output  wire [31:0] tx, // Debe ser un bit
+
+    output  wire tx, tx_start,
     output  wire [2:0] out_state
 );
 
@@ -30,49 +31,38 @@ module DebugUnit#(
         WAIT_START          = 3'b010,
         START_PROCESOR      = 3'b011,
         SEND_INFO_1         = 3'b100,
-        EXECT_INSTRUCTION   = 3'b101,
-        SEND_INFO_2         = 3'b110,
         GOOD_BYE            = 3'b111;
     
         
     // state_reg y state_next: estados actual y siguiente de la maquina de estado
     reg [2:0]   state_reg, state_next;
-    reg [31:0]  tx_reg, tx_next;
-    
-    assign out_state = state_reg;
+    assign out_state = state_reg; //SIM
 
     reg         working_flag_reg, working_flag_next;
+
+    // Escritura de memoria de instrucciones
     reg         write_inst_mem_flag_reg, write_inst_mem_flag_next;
     reg [31:0]  write_inst_mem_bus_reg, write_inst_mem_bus_next;
-    reg [INST_MEM_BUS_ADDR_SIZE-1:0]  write_inst_mem_addr_reg, write_inst_mem_addr_next;
+    reg [INST_MEM_BUS_ADDR_SIZE-1:0] write_inst_mem_addr_reg, write_inst_mem_addr_next;
+
+    // Lectura de banco de registros y memoria de datos
     reg [4:0]   addr_reg_bank_read_reg, addr_reg_bank_read_next;
-    reg [DATA_MEM_BUS_ADDR_SIZE-1:0]  addr_data_mem_read_reg, addr_data_mem_read_next;
+    reg [DATA_MEM_BUS_ADDR_SIZE-1:0] addr_data_mem_read_reg, addr_data_mem_read_next;
+
+    reg operation_mode_reg, operation_mode_next;
+    reg finish_process_flag_reg, finish_process_flag_next;
 
     reg [INST_MEM_BUS_ADDR_SIZE - 3:0]  counter, counter_next; //SIM 
 
     // Enviar info
-    reg [1:0] sel_info, sel_info_next;
-    reg [5:0] reg_counter, reg_counter_next; 
+    reg [1:0] sel_info, sel_info_next; // Regs o mem data
+
+    reg [4:0] reg_counter, reg_counter_next; 
     reg [DATA_MEM_BUS_ADDR_SIZE - 3:0] mem_data_counter, mem_data_counter_next;
 
-    //************************************************
-    //********** DEBOUNCER Y CONTROL DE BOTÓN *******
-    //************************************************
-    
-    // Parámetros del debouncer (para 100MHz clock)
-    localparam DEBOUNCE_COUNT = 20'd10; // ~10ms de debounce
-    
-    // Registros para el debouncer
-    reg [19:0] debounce_counter;
-    reg rx_sync1, rx_sync2;      // Sincronización de entrada
-    reg rx_debounced;            // Señal debounced
-    reg rx_prev;                 // Estado anterior para detección de flancos
-    wire rx_pulse;               // Pulso de un ciclo de reloj
-    
-    // Detección de flanco positivo DESPUÉS del debounce
-    assign rx_pulse = rx_debounced & ~rx_prev;
-    
-    //************************************************
+    reg [31:0]  tx_reg, tx_next;
+    reg         tx_start_reg, tx_start_next;
+
 
 // FSMD state & data registers 
     always @( posedge clk )
@@ -93,16 +83,10 @@ module DebugUnit#(
             mem_data_counter <= 0;
 
             tx_reg <= 0;
-            
-            //************************************************
-            //******* INICIALIZACIÓN DEL DEBOUNCER **********
-            //************************************************
-            rx_sync1 <= 1'b0;
-            rx_sync2 <= 1'b0;
-            rx_debounced <= 1'b0;
-            rx_prev <= 1'b0;
-            debounce_counter <= 20'b0;
-            //************************************************
+            tx_start_reg <= 0;
+            operation_mode_reg <= 0;
+            finish_process_flag_reg <= 0;
+
         end else begin 
             state_reg <= state_next; 
 
@@ -120,35 +104,9 @@ module DebugUnit#(
             mem_data_counter <= mem_data_counter_next;
 
             tx_reg <= tx_next;
-            
-            //************************************************
-            //********* ACTUALIZACIÓN DEL DEBOUNCER *********
-            //************************************************
-            
-            // Paso 1: Sincronización de la entrada (evita metaestabilidad)
-            rx_sync1 <= rx;
-            rx_sync2 <= rx_sync1;
-            
-            // Paso 2: Lógica del debouncer
-            if (rx_sync2 == rx_debounced) begin
-                // La entrada es estable, reiniciar contador
-                debounce_counter <= 20'b0;
-            end else begin
-                // La entrada cambió, contar para el debounce
-                if (debounce_counter == DEBOUNCE_COUNT - 1) begin
-                    // Tiempo de debounce completado, actualizar señal
-                    rx_debounced <= rx_sync2;
-                    debounce_counter <= 20'b0;
-                end else begin
-                    // Seguir contando
-                    debounce_counter <= debounce_counter + 1;
-                end
-            end
-            
-            // Paso 3: Actualizar estado anterior para detección de flancos
-            rx_prev <= rx_debounced;
-            
-            //************************************************
+            tx_start_reg <= tx_start_next;
+            operation_mode_reg <= operation_mode_next;
+            finish_process_flag_reg <= finish_process_flag_next;
         end 
     end
             
@@ -170,20 +128,16 @@ module DebugUnit#(
         reg_counter_next = reg_counter;
         mem_data_counter_next = mem_data_counter;
         tx_next = tx_reg;
+        operation_mode_next = operation_mode_reg;
+
+        finish_process_flag_next = finish_process_flag_reg;
         
         case (state_reg) 
-            //************************************************
-            //*************** ESTADO BEGINNING **************
-            //************************************************
             BEGINNING: 
-            if (rx_pulse) begin
+            if (rx_done) begin
                 state_next = WRITE_INSTRUCTIONS;
                 write_inst_mem_flag_next = 1'b1;
             end
-            
-            //************************************************
-            //********** ESTADO WRITE_INSTRUCTIONS **********
-            //************************************************
             
             WRITE_INSTRUCTIONS:
             begin
@@ -251,149 +205,115 @@ module DebugUnit#(
                     6'd59: write_inst_mem_bus_next = 32'b00000011111000001100100000001001;
                     6'd60: write_inst_mem_bus_next = 32'b00100001101011010000000000000001;
                     6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
-                    6'd62: begin 
-                        write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
-                        write_inst_mem_flag_next = 1'b0;
-                    end
-                    default:
-                    begin
-                        //************************************************
-                        //*** INSTRUCCIONES CARGADAS - IR A WAIT_START **
-                        //************************************************
-                        if (rx_pulse) begin
-                            state_next = WAIT_START; // Cambiado para esperar el próximo pulso
-                            
-                        end
-                        //************************************************
+                    6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
+                    default: begin 
+                    write_inst_mem_flag_next = 1'b0;
+                    if (rx_done) state_next = WAIT_START;
                     end
                 endcase
                 if (counter < 6'd63) counter_next = counter + 1;
             end
-            
-            //************************************************
-            //************** ESTADO WAIT_START ***************
-            //************************************************
+
             WAIT_START:
             begin
-                if (rx_pulse) begin
+                if (rx_done) begin
+                    operation_mode_next = rx;
                     state_next = START_PROCESOR;
                     working_flag_next = 1'b1;
                 end
             end
             
-            //************************************************
-            //************* ESTADO START_PROCESOR ************
-            //************************************************
-            
             START_PROCESOR:
             begin
-                
-                    //************************************************
-                    //****** CONTROL MANUAL: BOTÓN PRESIONADO *******
-                    //************************************************
-                    //************************************************
+                working_flag_next = operation_mode_reg; //1: Continue;; 0: Step by step
+                state_next = operation_mode_reg ? START_PROCESOR : SEND_INFO_1;
+
                 if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
-                    if (rx_pulse) begin
-                        state_next = SEND_INFO_1;
-                        
-                    end
                     working_flag_next = 1'b0;
-                    //************************************************
+                    state_next = SEND_INFO_1;
+                    finish_process_flag_next = 1;
                 end
+
+                // if (operation_mode_reg) begin // Continue
+                //     if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
+                //         state_next = SEND_INFO_1;
+                //         working_flag_next = 1'b0;
+                //         finish_process_flag_next = 1;
+                //     end
+                // end else begin // Step by step
+                //     working_flag_next = 1'b0;
+                //     state_next = SEND_INFO_1;
+                //     if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
+                //         state_next = SEND_INFO_1;
+                //         finish_process_flag_next = 1;
+                //     end
+                // end
             end
-            
-            //************************************************
-            //************** ESTADO SEND_INFO_1 **************
-            //************************************************
             
             SEND_INFO_1:
             begin
                 case(sel_info)
                     2'b00: //regs
                     begin
-                        //************************************************
-                        //********** ENVIANDO INFO DE REGISTROS *********
-                        //************************************************
-                        if (rx_pulse) begin
+                        if (tx_start_reg) begin
+                            tx_start_next = ~tx_done;
+                        end else begin
                             addr_reg_bank_read_next = reg_counter;
                             tx_next = in_reg_bank_val_read;
+
+                            tx_start_next = 1;
+
                             if (reg_counter == 5'd31) begin
                                 sel_info_next = 2'b01;
                             end
                             reg_counter_next = reg_counter + 1;
                         end
-                        //************************************************
                     end
-                    2'b01: //datamemif (rx_pulse) begin
+
+                    2'b01: //datamemif
                     begin
-                        //************************************************
-                        //******* ENVIANDO INFO DE MEMORIA DE DATOS *****
-                        //************************************************
-                        if (rx_pulse) begin
-                        addr_data_mem_read_next = mem_data_counter * 4;
-                        tx_next = in_data_mem_read;
-                        if (mem_data_counter == ({DATA_MEM_BUS_ADDR_SIZE{1'b0}} + 3'b111)) begin
-                            sel_info_next = 2'b10;
+                        if (tx_start_reg) begin
+                            tx_start_next = ~tx_done;
+                        end else begin
+                            addr_data_mem_read_next = mem_data_counter * 4;
+                            tx_next = in_data_mem_read;
+
+                            tx_start_next = 1;
+
+                            if (mem_data_counter == ({DATA_MEM_BUS_ADDR_SIZE{1'b0}} + 3'b111)) begin
+                                sel_info_next = 2'b10;
+                            end
+                            mem_data_counter_next = mem_data_counter + 1;    
                         end
-                        mem_data_counter_next = mem_data_counter + 1;    
-                        end
-                        //************************************************
                     end
-                    default: 
-                    begin
-                        if (rx_pulse) begin
-                            //************************************************
-                            //****** INFO ENVIADA - IR A EJECUCIÓN **********
-                            //************************************************
-                            state_next = GOOD_BYE;
-                            //************************************************
+
+                    2'b10: begin
+                        if (tx_start_reg) begin
+                            tx_start_next = ~tx_done;
+                        end else begin
+                            tx_next = in_data_mem_read;
+                            tx_start_next = 1;
+                            sel_info_next = 2'b11;
                         end
+                    end
+
+                    2'b11:begin
+                        tx_start_next = 0;
+                        tx_next = 0;
+                        
+                        reg_counter_next = 5'd0;
+                        mem_data_counter_next = {DATA_MEM_BUS_ADDR_SIZE{1'b0}};
+                        sel_info_next = 2'b00;
+
+                        working_flag_next = ~finish_process_flag_reg;
+
+                        state_next = finish_process_flag_reg ? GOOD_BYE : START_PROCESOR; // Send PC Val y salir
                     end
                 endcase    
             end
-            
-            //************************************************
-            //*********** ESTADO EXECT_INSTRUCTION ***********
-            //************************************************
-            
-            EXECT_INSTRUCTION:
-            begin
-                if (rx_pulse) begin
-                    //************************************************
-                    //******* EJECUTAR - IR A SEND_INFO_2 ***********
-                    //************************************************
-                    state_next = GOOD_BYE;
-                    //************************************************
-                end
-            end
-            
-            //************************************************
-            //************** ESTADO SEND_INFO_2 **************
-            //************************************************
-            SEND_INFO_2:
-            begin
-                if (rx_pulse) begin
-                    //************************************************
-                    //********* INFO FINAL - IR A GOOD_BYE ***********
-                    //************************************************
-                    state_next = GOOD_BYE;
-                    //************************************************
-                end
-            end
-            
-            //************************************************
-            //*************** ESTADO GOOD_BYE ****************
-            //************************************************
-            GOOD_BYE:
-            begin
-                if (rx_pulse) begin
-                    //************************************************
-                    //******* REINICIAR MÁQUINA DE ESTADOS **********
-                    //************************************************
-                    state_next = GOOD_BYE;
-                    //************************************************
-                end
-            end
+
+            GOOD_BYE: state_next = GOOD_BYE;
+
         endcase 
     end
         
@@ -405,5 +325,6 @@ module DebugUnit#(
     assign out_addr_data_mem_read = addr_data_mem_read_reg;
 
     assign tx = tx_reg;
+    assign tx_start = tx_start_reg;
 
 endmodule

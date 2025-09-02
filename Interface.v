@@ -6,14 +6,11 @@ module Interface#(
 )
 (   
     input   wire        clk, reset, rx,
+    output  wire [2:0] out_state,
 
-    //output  
-    // output  wire        tx1,
-    output  wire        tx,
-    output  wire [2:0] out_state
-    
+    input   wire        rx_done,tx_done,
+    output  wire tx, tx_start
 );
-//wire [31:0] tx;
 wire [31:0] PC_val_out_mips;
 wire [31:0] reg_bank_debug_val;
 wire [31:0] data_mem_debug_val;
@@ -23,9 +20,10 @@ wire [31:0] inst_mem_write_inst_bus;
 wire [INST_MEM_BUS_ADDR_SIZE-1:0] inst_mem_write_addr;
 wire [4:0] reg_bank_debug_addr;
 wire [DATA_MEM_BUS_ADDR_SIZE-1:0] data_mem_debug_addr;
+
+// 25MHz clock
 wire w_clk_25;
 wire locked;
-
 wire rst;
 assign rst = reset | ~locked;
 
@@ -62,6 +60,8 @@ debug_unit (
     .in_current_PC_val(PC_val_out_mips),
     .in_reg_bank_val_read(reg_bank_debug_val),
     .in_data_mem_read(data_mem_debug_val),
+    .rx_done(rx_done),
+    .tx_done(tx_done),
 
     .out_working_flag(working_flag),
     .out_write_inst_mem_flag(inst_mem_write_flag),
@@ -69,7 +69,7 @@ debug_unit (
     .out_write_inst_mem_addr(inst_mem_write_addr),
     .out_addr_reg_bank_read(reg_bank_debug_addr),
     .out_addr_data_mem_read(data_mem_debug_addr),
-    .tx(tx),
+    .tx(tx), .tx_start(tx_start),
     .out_state(out_state)
 );
 
