@@ -7,12 +7,13 @@ module DebugUnit#(
 (   
     input   wire        clk, reset,
 
-    input   wire        rx,
     input   wire [31:0] in_current_PC_val,
     input   wire [31:0] in_reg_bank_val_read,
     input   wire [31:0] in_data_mem_read,
+
     input   wire        tx_done,
     input   wire        rx_done,
+    input   wire [7:0]  rd_data,
 
     output  wire        out_working_flag,
     output  wire        out_write_inst_mem_flag,
@@ -21,7 +22,8 @@ module DebugUnit#(
     output  wire [4:0]  out_addr_reg_bank_read,
     output  wire [DATA_MEM_BUS_ADDR_SIZE-1:0] out_addr_data_mem_read,
 
-    output  wire tx, tx_start,
+    output  wire [7:0] tx_data, 
+    output  wire tx_start,
     output  wire [2:0] out_state
 );
 
@@ -55,13 +57,15 @@ module DebugUnit#(
     reg [INST_MEM_BUS_ADDR_SIZE - 3:0]  counter, counter_next; //SIM 
 
     // Enviar info
-    reg [1:0] sel_info, sel_info_next; // Regs o mem data
+    reg [2:0] sel_info, sel_info_next, sel_info_prev; // Regs o mem data
 
-    reg [4:0] reg_counter, reg_counter_next; 
-    reg [DATA_MEM_BUS_ADDR_SIZE - 3:0] mem_data_counter, mem_data_counter_next;
+    reg [5:0] reg_counter, reg_counter_next; 
+    reg [DATA_MEM_BUS_ADDR_SIZE - 2:0] mem_data_counter, mem_data_counter_next;
 
-    reg [31:0]  tx_reg, tx_next;
+    reg [31:0]  tx_data_reg, tx_data_next;
     reg         tx_start_reg, tx_start_next;
+
+    reg [1:0]   tx_data_shift_counter, tx_data_shift_counter_next;
 
 
 // FSMD state & data registers 
@@ -79,16 +83,19 @@ module DebugUnit#(
 
             counter <= 6'b0;
             sel_info <= 0;
+            sel_info_prev <= 0;
             reg_counter <= 0;
             mem_data_counter <= 0;
 
-            tx_reg <= 0;
+            tx_data_reg <= 0;
             tx_start_reg <= 0;
+            tx_data_shift_counter <= 0;
             operation_mode_reg <= 0;
             finish_process_flag_reg <= 0;
 
         end else begin 
             state_reg <= state_next; 
+            sel_info_prev <= (sel_info == sel_info_next) ? sel_info_prev : sel_info; 
 
             working_flag_reg <= working_flag_next;
 
@@ -103,8 +110,9 @@ module DebugUnit#(
             reg_counter <= reg_counter_next;
             mem_data_counter <= mem_data_counter_next;
 
-            tx_reg <= tx_next;
+            tx_data_reg <= tx_data_next;
             tx_start_reg <= tx_start_next;
+            tx_data_shift_counter <= tx_data_shift_counter_next;
             operation_mode_reg <= operation_mode_next;
             finish_process_flag_reg <= finish_process_flag_next;
         end 
@@ -127,16 +135,21 @@ module DebugUnit#(
         sel_info_next = sel_info;
         reg_counter_next = reg_counter;
         mem_data_counter_next = mem_data_counter;
-        tx_next = tx_reg;
+        tx_data_next = tx_data_reg;
+        tx_start_next = tx_start_reg;
+        tx_data_shift_counter_next = tx_data_shift_counter;
         operation_mode_next = operation_mode_reg;
 
         finish_process_flag_next = finish_process_flag_reg;
         
         case (state_reg) 
             BEGINNING: 
-            if (rx_done) begin
-                state_next = WRITE_INSTRUCTIONS;
-                write_inst_mem_flag_next = 1'b1;
+            //if (rx_done) 
+            begin
+                if (rx_done) begin
+                    state_next = WRITE_INSTRUCTIONS;
+                    write_inst_mem_flag_next = 1'b1;
+                end
             end
             
             WRITE_INSTRUCTIONS:
@@ -208,7 +221,8 @@ module DebugUnit#(
                     6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
                     default: begin 
                     write_inst_mem_flag_next = 1'b0;
-                    if (rx_done) state_next = WAIT_START;
+                    //if (rx_done) 
+                    state_next = WAIT_START;
                     end
                 endcase
                 if (counter < 6'd63) counter_next = counter + 1;
@@ -217,97 +231,95 @@ module DebugUnit#(
             WAIT_START:
             begin
                 if (rx_done) begin
-                    operation_mode_next = rx;
+                    operation_mode_next = rd_data[0];
                     state_next = START_PROCESOR;
                     working_flag_next = 1'b1;
+                    // if (operation_mode_reg != rd_data[0]) begin
+                    //     operation_mode_next = rd_data[0];
+                    // end else begin
+                    //     state_next = START_PROCESOR;
+                    //     working_flag_next = 1'b1;
+                    // end
                 end
             end
             
             START_PROCESOR:
             begin
-                working_flag_next = operation_mode_reg; //1: Continue;; 0: Step by step
-                state_next = operation_mode_reg ? START_PROCESOR : SEND_INFO_1;
+                if (working_flag_reg == 1) begin
+                    working_flag_next = operation_mode_reg; //1: Continue;; 0: Step by step
+                    state_next = operation_mode_reg ? START_PROCESOR : SEND_INFO_1;
 
-                if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
-                    working_flag_next = 1'b0;
-                    state_next = SEND_INFO_1;
-                    finish_process_flag_next = 1;
+                    if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
+                        working_flag_next = 1'b0;
+                        state_next = SEND_INFO_1;
+                        finish_process_flag_next = 1'b1;
+                    end
                 end
-
-                // if (operation_mode_reg) begin // Continue
-                //     if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
-                //         state_next = SEND_INFO_1;
-                //         working_flag_next = 1'b0;
-                //         finish_process_flag_next = 1;
-                //     end
-                // end else begin // Step by step
-                //     working_flag_next = 1'b0;
-                //     state_next = SEND_INFO_1;
-                //     if (in_current_PC_val >= (write_inst_mem_addr_reg + 32'd12)) begin
-                //         state_next = SEND_INFO_1;
-                //         finish_process_flag_next = 1;
-                //     end
-                // end
             end
             
             SEND_INFO_1:
             begin
                 case(sel_info)
-                    2'b00: //regs
+                    3'b000: //load regs
                     begin
-                        if (tx_start_reg) begin
-                            tx_start_next = ~tx_done;
-                        end else begin
+                        if (reg_counter > 6'd32) begin
+                            sel_info_next = 3'b001;
+                        end else begin 
+                            sel_info_next = 3'b111;
                             addr_reg_bank_read_next = reg_counter;
-                            tx_next = in_reg_bank_val_read;
-
-                            tx_start_next = 1;
-
-                            if (reg_counter == 5'd31) begin
-                                sel_info_next = 2'b01;
-                            end
-                            reg_counter_next = reg_counter + 1;
+                            tx_data_next = in_reg_bank_val_read;
+                            tx_start_next = 1'b1;
+                            reg_counter_next = reg_counter + 1'b1;
                         end
                     end
 
-                    2'b01: //datamemif
+                    3'b001: //load mems
                     begin
-                        if (tx_start_reg) begin
-                            tx_start_next = ~tx_done;
-                        end else begin
+                        if (mem_data_counter > {1'b1, {(DATA_MEM_BUS_ADDR_SIZE - 2){1'b0}}}) begin
+                            sel_info_next = 3'b010;
+                        end else begin 
+                            sel_info_next = 3'b111;
+                            tx_start_next = 1'b1;
                             addr_data_mem_read_next = mem_data_counter * 4;
-                            tx_next = in_data_mem_read;
-
-                            tx_start_next = 1;
-
-                            if (mem_data_counter == ({DATA_MEM_BUS_ADDR_SIZE{1'b0}} + 3'b111)) begin
-                                sel_info_next = 2'b10;
-                            end
-                            mem_data_counter_next = mem_data_counter + 1;    
+                            tx_data_next = in_data_mem_read;
+                            mem_data_counter_next = mem_data_counter + 1'b1; 
                         end
                     end
 
-                    2'b10: begin
-                        if (tx_start_reg) begin
-                            tx_start_next = ~tx_done;
-                        end else begin
-                            tx_next = in_data_mem_read;
-                            tx_start_next = 1;
-                            sel_info_next = 2'b11;
+                    3'b010: // Pc val
+                    begin
+                        if (sel_info_prev == 3'b111) begin
+                            sel_info_next = 3'b011;
+                        end else begin 
+                            tx_data_next = in_current_PC_val;
+                            tx_start_next = 1'b1;
+                            sel_info_next = 3'b111;
                         end
                     end
 
-                    2'b11:begin
-                        tx_start_next = 0;
-                        tx_next = 0;
-                        
+                    3'b011:begin
                         reg_counter_next = 5'd0;
-                        mem_data_counter_next = {DATA_MEM_BUS_ADDR_SIZE{1'b0}};
-                        sel_info_next = 2'b00;
+                        mem_data_counter_next = {(DATA_MEM_BUS_ADDR_SIZE-1){1'b0}};
+                        sel_info_next = 2'b000;
 
                         working_flag_next = ~finish_process_flag_reg;
 
                         state_next = finish_process_flag_reg ? GOOD_BYE : START_PROCESOR; // Send PC Val y salir
+                    end
+
+                    3'b111: // tranfer
+                    begin
+                        tx_start_next = 1'b0;
+                        if (tx_done) begin 
+                            tx_data_next = tx_data_reg >> 8;
+                            if (tx_data_shift_counter == 2'b11 ) begin
+                                sel_info_next = sel_info_prev;
+                                tx_data_shift_counter_next = 2'b00;
+                            end else begin
+                                tx_start_next = 1'b1;
+                                tx_data_shift_counter_next = tx_data_shift_counter + 2'b01;
+                            end
+                        end
                     end
                 endcase    
             end
@@ -324,7 +336,7 @@ module DebugUnit#(
     assign out_addr_reg_bank_read = addr_reg_bank_read_reg;
     assign out_addr_data_mem_read = addr_data_mem_read_reg;
 
-    assign tx = tx_reg;
     assign tx_start = tx_start_reg;
+    assign tx_data = tx_data_reg[7:0];
 
 endmodule
