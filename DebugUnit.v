@@ -28,12 +28,13 @@ module DebugUnit#(
 );
 
     localparam [2 : 0] 
-        BEGINNING           = 3'b000, 
-        WRITE_INSTRUCTIONS  = 3'b001,
-        WAIT_START          = 3'b010,
-        START_PROCESOR      = 3'b011,
-        SEND_INFO_1         = 3'b100,
-        GOOD_BYE            = 3'b111;
+        BEGINNING               = 3'b000, 
+        GET_INSTRUCTIONS_NUMBER = 3'b001,
+        WRITE_INSTRUCTIONS      = 3'b010,
+        WAIT_START              = 3'b011,
+        START_PROCESOR          = 3'b100,
+        SEND_INFO_1             = 3'b101,
+        GOOD_BYE                = 3'b111;
     
         
     // state_reg y state_next: estados actual y siguiente de la maquina de estado
@@ -54,7 +55,10 @@ module DebugUnit#(
     reg operation_mode_reg, operation_mode_next;
     reg finish_process_flag_reg, finish_process_flag_next;
 
-    reg [INST_MEM_BUS_ADDR_SIZE - 3:0]  counter, counter_next; //SIM 
+    // Escribir memoria
+    reg [INST_MEM_BUS_ADDR_SIZE - 3:0]  inst_ptr, inst_ptr_next;
+    reg [1:0] read_counter, read_counter_next;
+    reg [INST_MEM_BUS_ADDR_SIZE - 3:0]  inst_counter, inst_counter_next;
 
     // Enviar info
     reg [2:0] sel_info, sel_info_next, sel_info_prev; // Regs o mem data
@@ -81,7 +85,10 @@ module DebugUnit#(
             addr_reg_bank_read_reg <= 5'b0;
             addr_data_mem_read_reg <= 31'b0;
 
-            counter <= 6'b0;
+            inst_ptr <= {(INST_MEM_BUS_ADDR_SIZE - 2){1'b0}};
+            read_counter <= 2'b00;
+            inst_counter <= 0;
+
             sel_info <= 0;
             sel_info_prev <= 0;
             reg_counter <= 0;
@@ -105,7 +112,10 @@ module DebugUnit#(
             addr_reg_bank_read_reg <= addr_reg_bank_read_next;
             addr_data_mem_read_reg <= addr_data_mem_read_next;
 
-            counter <= counter_next;
+            inst_ptr <= inst_ptr_next;
+            read_counter <= read_counter_next;
+            inst_counter <= inst_counter_next;
+
             sel_info <= sel_info_next;
             reg_counter <= reg_counter_next;
             mem_data_counter <= mem_data_counter_next;
@@ -130,7 +140,9 @@ module DebugUnit#(
         addr_reg_bank_read_next = addr_reg_bank_read_reg;
         addr_data_mem_read_next = addr_data_mem_read_reg;
         
-        counter_next = counter;
+        inst_ptr_next = inst_ptr;
+        read_counter_next = read_counter;
+        inst_counter_next = inst_counter;
 
         sel_info_next = sel_info;
         reg_counter_next = reg_counter;
@@ -143,19 +155,41 @@ module DebugUnit#(
         finish_process_flag_next = finish_process_flag_reg;
         
         case (state_reg) 
-            BEGINNING: 
-            //if (rx_done) 
+            BEGINNING: if (rx_done) state_next = WRITE_INSTRUCTIONS;
+            //BEGINNING: if (rx_done) state_next = GET_INSTRUCTIONS_NUMBER;
+
+            GET_INSTRUCTIONS_NUMBER:
             begin
                 if (rx_done) begin
-                    state_next = WRITE_INSTRUCTIONS;
-                    write_inst_mem_flag_next = 1'b1;
+                    inst_counter_next = inst_counter << (8 * read_counter);
+                    inst_counter_next [INST_MEM_BUS_ADDR_SIZE - 3:0] = rd_data[INST_MEM_BUS_ADDR_SIZE - 3:0];
+                    if (read_counter == 2'b11) begin
+                        state_next = WRITE_INSTRUCTIONS;
+                    end
+                    read_counter_next = read_counter + 2'b01;
                 end
             end
             
             WRITE_INSTRUCTIONS:
+            // begin
+            //     write_inst_mem_flag_next = 1'b0;
+            //     if (inst_ptr == inst_counter) begin
+            //         state_next = WRITE_INSTRUCTIONS;
+            //     end
+            //     if (rx_done) begin
+            //         write_inst_mem_bus_next = write_inst_mem_bus_reg << (8 * read_counter);
+            //         write_inst_mem_bus_next [7:0] = rd_data;
+            //         if (read_counter == 2'b11) begin
+            //             write_inst_mem_flag_next = 1'b1;
+            //             write_inst_mem_addr_next = inst_ptr * 4;
+            //             inst_ptr_next = inst_ptr + 1 ;
+            //         end
+            //         read_counter_next = read_counter + 2'b01;
+            //     end
+            // end
             begin
-                write_inst_mem_addr_next = counter * 4;
-                case (counter)
+                write_inst_mem_addr_next = inst_ptr * 4;
+                case (inst_ptr)
                     6'd0: write_inst_mem_bus_next = 32'b00100000000010000000000000001010;
                     6'd1: write_inst_mem_bus_next = 32'b00100000000010010000000000010100;
                     6'd2: write_inst_mem_bus_next = 32'b00100000000010100000000000011110;
@@ -220,12 +254,12 @@ module DebugUnit#(
                     6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
                     6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
                     default: begin 
-                    write_inst_mem_flag_next = 1'b0;
-                    //if (rx_done) 
-                    state_next = WAIT_START;
+                        write_inst_mem_flag_next = 1'b0;
+                        //if (rx_done) 
+                        state_next = WAIT_START;
                     end
                 endcase
-                if (counter < 6'd63) counter_next = counter + 1;
+                if (inst_ptr < 6'd63) inst_ptr_next = inst_ptr + 1;
             end
 
             WAIT_START:
