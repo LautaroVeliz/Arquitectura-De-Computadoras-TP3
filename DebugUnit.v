@@ -24,7 +24,10 @@ module DebugUnit#(
 
     output  wire [7:0] tx_data, 
     output  wire tx_start,
-    output  wire [2:0] out_state
+    output  wire [2:0] out_state,
+
+    output  wire [4:0] out_inst_count,
+    output  wire [4:0] out_inst_ptr
 );
 
     localparam [2 : 0] 
@@ -85,7 +88,7 @@ module DebugUnit#(
             addr_reg_bank_read_reg <= 5'b0;
             addr_data_mem_read_reg <= 31'b0;
 
-            inst_ptr <= {(INST_MEM_BUS_ADDR_SIZE - 2){1'b0}};
+            inst_ptr <= 0;
             read_counter <= 2'b00;
             inst_counter <= 0;
 
@@ -155,112 +158,120 @@ module DebugUnit#(
         finish_process_flag_next = finish_process_flag_reg;
         
         case (state_reg) 
-            BEGINNING: if (rx_done) state_next = WRITE_INSTRUCTIONS;
-            //BEGINNING: if (rx_done) state_next = GET_INSTRUCTIONS_NUMBER;
+            //BEGINNING:
+            //begin
+            //    if (rx_done) begin
+            //        state_next = WRITE_INSTRUCTIONS;
+            //        write_inst_mem_flag_next = 1'b1;
+            //    end
+            //end
+
+            BEGINNING: if (rx_done) state_next = GET_INSTRUCTIONS_NUMBER;
 
             GET_INSTRUCTIONS_NUMBER:
             begin
                 if (rx_done) begin
-                    inst_counter_next = inst_counter << (8 * read_counter);
+                    // inst_counter_next = inst_counter << (8 * read_counter);
                     inst_counter_next [INST_MEM_BUS_ADDR_SIZE - 3:0] = rd_data[INST_MEM_BUS_ADDR_SIZE - 3:0];
-                    if (read_counter == 2'b11) begin
-                        state_next = WRITE_INSTRUCTIONS;
-                    end
-                    read_counter_next = read_counter + 2'b01;
+                    // if (read_counter == 2'b11) begin
+                    state_next = WRITE_INSTRUCTIONS;
+                    // end
+                    // read_counter_next = read_counter + 2'b01;
                 end
             end
             
             WRITE_INSTRUCTIONS:
-            // begin
-            //     write_inst_mem_flag_next = 1'b0;
-            //     if (inst_ptr == inst_counter) begin
-            //         state_next = WRITE_INSTRUCTIONS;
-            //     end
-            //     if (rx_done) begin
-            //         write_inst_mem_bus_next = write_inst_mem_bus_reg << (8 * read_counter);
-            //         write_inst_mem_bus_next [7:0] = rd_data;
-            //         if (read_counter == 2'b11) begin
-            //             write_inst_mem_flag_next = 1'b1;
-            //             write_inst_mem_addr_next = inst_ptr * 4;
-            //             inst_ptr_next = inst_ptr + 1 ;
-            //         end
-            //         read_counter_next = read_counter + 2'b01;
-            //     end
-            // end
             begin
-                write_inst_mem_addr_next = inst_ptr * 4;
-                case (inst_ptr)
-                    6'd0: write_inst_mem_bus_next = 32'b00100000000010000000000000001010;
-                    6'd1: write_inst_mem_bus_next = 32'b00100000000010010000000000010100;
-                    6'd2: write_inst_mem_bus_next = 32'b00100000000010100000000000011110;
-                    6'd3: write_inst_mem_bus_next = 32'b00111100000010111010101111001101;
-                    6'd4: write_inst_mem_bus_next = 32'b00100000000011000000000001100100;
-                    6'd5: write_inst_mem_bus_next = 32'b10101111101011000000000000000000;
-                    6'd6: write_inst_mem_bus_next = 32'b10000011101011010000000000000000;
-                    6'd7: write_inst_mem_bus_next = 32'b00000001101010010111000000100001;
-                    6'd8: write_inst_mem_bus_next = 32'b00000001000010010111100000100100;
-                    6'd9: write_inst_mem_bus_next = 32'b00000001000010011100000000100101;
-                    6'd10: write_inst_mem_bus_next = 32'b00000011000011101100100000100110;
-                    6'd11: write_inst_mem_bus_next = 32'b00000001110110011000000000100111;
-                    6'd12: write_inst_mem_bus_next = 32'b10100111101011100000000000000100;
-                    6'd13: write_inst_mem_bus_next = 32'b10000111101100010000000000000100;
-                    6'd14: write_inst_mem_bus_next = 32'b00000010001010101001000000101010;
-                    6'd15: write_inst_mem_bus_next = 32'b00000000000010001001100010000000;
-                    6'd16: write_inst_mem_bus_next = 32'b00000000000100111010000001000010;
-                    6'd17: write_inst_mem_bus_next = 32'b00000000000010101010100001000011;
-                    6'd18: write_inst_mem_bus_next = 32'b00000001000101011011000000000100;
-                    6'd19: write_inst_mem_bus_next = 32'b00000001000101101011100000000110;
-                    6'd20: write_inst_mem_bus_next = 32'b00000001001101011000000000000111;
-                    6'd21: write_inst_mem_bus_next = 32'b00110111000100000000000000001111;
-                    6'd22: write_inst_mem_bus_next = 32'b10101111101100000000000000001000;
-                    6'd23: write_inst_mem_bus_next = 32'b10001111101100000000000000001000;
-                    6'd24: write_inst_mem_bus_next = 32'b00111010000100010000000011111111;
-                    6'd25: write_inst_mem_bus_next = 32'b00100000000010000000000000000011;
-                    6'd26: write_inst_mem_bus_next = 32'b00100000000010110000000000001110;
-                    6'd27: write_inst_mem_bus_next = 32'b00100001000010001111111111111111;
-                    6'd28: write_inst_mem_bus_next = 32'b00010001000000000000000000000010;
-                    6'd29: write_inst_mem_bus_next = 32'b00100001001010010000000000000001;
-                    6'd30: write_inst_mem_bus_next = 32'b00001000000000000000000000011010;
-                    6'd31: write_inst_mem_bus_next = 32'b00000001010010110101000000100011;
-                    6'd32: write_inst_mem_bus_next = 32'b00100000000010110000000000000010;
-                    6'd33: write_inst_mem_bus_next = 32'b00100001011010111111111111111111;
-                    6'd34: write_inst_mem_bus_next = 32'b00010101011000001111111111111110;
-                    6'd35: write_inst_mem_bus_next = 32'b00100001100011000000000000000001;
-                    6'd36: write_inst_mem_bus_next = 32'b10010011101011010000000000000000;
-                    6'd37: write_inst_mem_bus_next = 32'b00100001101011100000000000110010;
-                    6'd38: write_inst_mem_bus_next = 32'b10010111101011110000000000000100;
-                    6'd39: write_inst_mem_bus_next = 32'b00000001111011101100000000100011;
-                    6'd40: write_inst_mem_bus_next = 32'b10011111101110010000000000001000;
-                    6'd41: write_inst_mem_bus_next = 32'b00101011001100000000000000110010;
-                    6'd42: write_inst_mem_bus_next = 32'b00001100000000000000000000101110;
-                    6'd43: write_inst_mem_bus_next = 32'b00100010001100010000000000000001;
-                    6'd44: write_inst_mem_bus_next = 32'b00001000000000000000000000111111;
-                    6'd45: write_inst_mem_bus_next = 32'b00100010010100100000000000000001;
-                    6'd46: write_inst_mem_bus_next = 32'b00100011111110010000000000000000;
-                    6'd47: write_inst_mem_bus_next = 32'b00100001000010000000000000000101;
-                    6'd48: write_inst_mem_bus_next = 32'b00001100000000000000000000110101;
-                    6'd49: write_inst_mem_bus_next = 32'b00100001001010010000000000000010;
-                    6'd50: write_inst_mem_bus_next = 32'b00100011001111110000000000000000;
-                    6'd51: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
-                    6'd52: write_inst_mem_bus_next = 32'b00100001010010100000000000000010;
-                    6'd53: write_inst_mem_bus_next = 32'b10100111101110000000000000001010;
-                    6'd54: write_inst_mem_bus_next = 32'b10100111101100110000000000001101;
-                    6'd55: write_inst_mem_bus_next = 32'b00100001011010110000000000001010;
-                    6'd56: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
-                    6'd57: write_inst_mem_bus_next = 32'b00100001100011000000000000000010;
-                    6'd58: write_inst_mem_bus_next = 32'b00100000000111110000000001100100;
-                    6'd59: write_inst_mem_bus_next = 32'b00000011111000001100100000001001;
-                    6'd60: write_inst_mem_bus_next = 32'b00100001101011010000000000000001;
-                    6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
-                    6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
-                    default: begin 
-                        write_inst_mem_flag_next = 1'b0;
-                        //if (rx_done) 
-                        state_next = WAIT_START;
+                write_inst_mem_flag_next = 1'b0;
+                if (inst_ptr == inst_counter) begin
+                    state_next = WAIT_START;
+                end
+                if (rx_done) begin
+                    write_inst_mem_bus_next = write_inst_mem_bus_reg << 8;
+                    write_inst_mem_bus_next [7:0] = rd_data;
+                    if (read_counter == 2'b11) begin
+                        write_inst_mem_flag_next = 1'b1;
+                        write_inst_mem_addr_next = inst_ptr * 4;
+                        inst_ptr_next = inst_ptr + 1 ;
                     end
-                endcase
-                if (inst_ptr < 6'd63) inst_ptr_next = inst_ptr + 1;
+                    read_counter_next = read_counter + 2'b01;
+                end
             end
+
+            // begin
+            //     write_inst_mem_addr_next = inst_ptr * 4;
+            //     case (inst_ptr)
+            //         6'd0: write_inst_mem_bus_next = 32'b00100000000010000000000000001010;
+            //         6'd1: write_inst_mem_bus_next = 32'b00100000000010010000000000010100;
+            //         6'd2: write_inst_mem_bus_next = 32'b00100000000010100000000000011110;
+            //         6'd3: write_inst_mem_bus_next = 32'b00111100000010111010101111001101;
+            //         6'd4: write_inst_mem_bus_next = 32'b00100000000011000000000001100100;
+            //         6'd5: write_inst_mem_bus_next = 32'b10101111101011000000000000000000;
+            //         6'd6: write_inst_mem_bus_next = 32'b10000011101011010000000000000000;
+            //         6'd7: write_inst_mem_bus_next = 32'b00000001101010010111000000100001;
+            //         6'd8: write_inst_mem_bus_next = 32'b00000001000010010111100000100100;
+            //         6'd9: write_inst_mem_bus_next = 32'b00000001000010011100000000100101;
+            //         6'd10: write_inst_mem_bus_next = 32'b00000011000011101100100000100110;
+            //         6'd11: write_inst_mem_bus_next = 32'b00000001110110011000000000100111;
+            //         6'd12: write_inst_mem_bus_next = 32'b10100111101011100000000000000100;
+            //         6'd13: write_inst_mem_bus_next = 32'b10000111101100010000000000000100;
+            //         6'd14: write_inst_mem_bus_next = 32'b00000010001010101001000000101010;
+            //         6'd15: write_inst_mem_bus_next = 32'b00000000000010001001100010000000;
+            //         6'd16: write_inst_mem_bus_next = 32'b00000000000100111010000001000010;
+            //         6'd17: write_inst_mem_bus_next = 32'b00000000000010101010100001000011;
+            //         6'd18: write_inst_mem_bus_next = 32'b00000001000101011011000000000100;
+            //         6'd19: write_inst_mem_bus_next = 32'b00000001000101101011100000000110;
+            //         6'd20: write_inst_mem_bus_next = 32'b00000001001101011000000000000111;
+            //         6'd21: write_inst_mem_bus_next = 32'b00110111000100000000000000001111;
+            //         6'd22: write_inst_mem_bus_next = 32'b10101111101100000000000000001000;
+            //         6'd23: write_inst_mem_bus_next = 32'b10001111101100000000000000001000;
+            //         6'd24: write_inst_mem_bus_next = 32'b00111010000100010000000011111111;
+            //         6'd25: write_inst_mem_bus_next = 32'b00100000000010000000000000000011;
+            //         6'd26: write_inst_mem_bus_next = 32'b00100000000010110000000000001110;
+            //         6'd27: write_inst_mem_bus_next = 32'b00100001000010001111111111111111;
+            //         6'd28: write_inst_mem_bus_next = 32'b00010001000000000000000000000010;
+            //         6'd29: write_inst_mem_bus_next = 32'b00100001001010010000000000000001;
+            //         6'd30: write_inst_mem_bus_next = 32'b00001000000000000000000000011010;
+            //         6'd31: write_inst_mem_bus_next = 32'b00000001010010110101000000100011;
+            //         6'd32: write_inst_mem_bus_next = 32'b00100000000010110000000000000010;
+            //         6'd33: write_inst_mem_bus_next = 32'b00100001011010111111111111111111;
+            //         6'd34: write_inst_mem_bus_next = 32'b00010101011000001111111111111110;
+            //         6'd35: write_inst_mem_bus_next = 32'b00100001100011000000000000000001;
+            //         6'd36: write_inst_mem_bus_next = 32'b10010011101011010000000000000000;
+            //         6'd37: write_inst_mem_bus_next = 32'b00100001101011100000000000110010;
+            //         6'd38: write_inst_mem_bus_next = 32'b10010111101011110000000000000100;
+            //         6'd39: write_inst_mem_bus_next = 32'b00000001111011101100000000100011;
+            //         6'd40: write_inst_mem_bus_next = 32'b10011111101110010000000000001000;
+            //         6'd41: write_inst_mem_bus_next = 32'b00101011001100000000000000110010;
+            //         6'd42: write_inst_mem_bus_next = 32'b00001100000000000000000000101110;
+            //         6'd43: write_inst_mem_bus_next = 32'b00100010001100010000000000000001;
+            //         6'd44: write_inst_mem_bus_next = 32'b00001000000000000000000000111111;
+            //         6'd45: write_inst_mem_bus_next = 32'b00100010010100100000000000000001;
+            //         6'd46: write_inst_mem_bus_next = 32'b00100011111110010000000000000000;
+            //         6'd47: write_inst_mem_bus_next = 32'b00100001000010000000000000000101;
+            //         6'd48: write_inst_mem_bus_next = 32'b00001100000000000000000000110101;
+            //         6'd49: write_inst_mem_bus_next = 32'b00100001001010010000000000000010;
+            //         6'd50: write_inst_mem_bus_next = 32'b00100011001111110000000000000000;
+            //         6'd51: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
+            //         6'd52: write_inst_mem_bus_next = 32'b00100001010010100000000000000010;
+            //         6'd53: write_inst_mem_bus_next = 32'b10100111101110000000000000001010;
+            //         6'd54: write_inst_mem_bus_next = 32'b10100111101100110000000000001101;
+            //         6'd55: write_inst_mem_bus_next = 32'b00100001011010110000000000001010;
+            //         6'd56: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
+            //         6'd57: write_inst_mem_bus_next = 32'b00100001100011000000000000000010;
+            //         6'd58: write_inst_mem_bus_next = 32'b00100000000111110000000001100100;
+            //         6'd59: write_inst_mem_bus_next = 32'b00000011111000001100100000001001;
+            //         6'd60: write_inst_mem_bus_next = 32'b00100001101011010000000000000001;
+            //         6'd61: write_inst_mem_bus_next = 32'b00000011111000000000000000001000;
+            //         6'd62: write_inst_mem_bus_next = 32'b00100001110011100000000000000001;
+            //         default: begin 
+            //             write_inst_mem_flag_next = 1'b0;
+            //             //if (rx_done) 
+            //             state_next = WAIT_START;
+            //         end
+            //     endcase
+            //     if (inst_ptr < 6'd63) inst_ptr_next = inst_ptr + 1;
+            // end
 
             WAIT_START:
             begin
@@ -372,5 +383,8 @@ module DebugUnit#(
 
     assign tx_start = tx_start_reg;
     assign tx_data = tx_data_reg[7:0];
+
+    assign out_inst_count = inst_counter;
+    assign out_inst_ptr = inst_ptr;
 
 endmodule

@@ -7,7 +7,9 @@ module Interface#(
 (   
     input   wire        clk, reset, rx,
     output  wire [2:0] out_state,
-    output  wire tx
+    output  wire tx,
+    output  wire [4:0] out_inst_count,
+    output  wire [4:0] out_inst_ptr
 );
 
 wire [31:0] PC_val_out_mips;
@@ -73,7 +75,9 @@ debug_unit (
     .out_addr_data_mem_read(data_mem_debug_addr),
     .tx_data(tx_data), 
     .tx_start(tx_start),
-    .out_state(out_state)
+    .out_state(out_state),
+    .out_inst_count(out_inst_count),
+    .out_inst_ptr(out_inst_ptr)
 );
 
 uart#(.DVSR(82), .DVSR_BIT(7))
