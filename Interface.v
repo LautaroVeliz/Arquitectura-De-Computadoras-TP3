@@ -8,8 +8,10 @@ module Interface#(
     input   wire        clk, reset, rx,
     output  wire [2:0] out_state,
     output  wire tx,
-    output  wire [4:0] out_inst_count,
-    output  wire [4:0] out_inst_ptr
+    output  wire [8:0] out_pc_low,
+
+    output  wire out_op_mode,
+    output  wire out_work_flag
 );
 
 wire [31:0] PC_val_out_mips;
@@ -76,8 +78,7 @@ debug_unit (
     .tx_data(tx_data), 
     .tx_start(tx_start),
     .out_state(out_state),
-    .out_inst_count(out_inst_count),
-    .out_inst_ptr(out_inst_ptr)
+    .out_operation_mode(out_op_mode)
 );
 
 uart#(.DVSR(82), .DVSR_BIT(7))
@@ -93,5 +94,8 @@ local_uart(
     .tx(tx), 
     .rd_data(rd_data)
 );
+
+assign out_pc_low = PC_val_out_mips[8:0];
+assign out_work_flag = working_flag;
 
 endmodule
