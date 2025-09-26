@@ -189,8 +189,8 @@ module DebugUnit#(
             begin
                 if (rx_done) begin
                     operation_mode_next = rd_data[0];
-                    state_next = START_PROCESOR;
-                    working_flag_next = 1'b1;
+                    state_next = rd_data[0] == 1'b1 ? START_PROCESOR : SEND_INFO_1;
+                    working_flag_next = rd_data[0] == 1'b1 ? 1'b1 : 1'b0;
                 end
             end
             
