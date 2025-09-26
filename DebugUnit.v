@@ -38,6 +38,13 @@ module DebugUnit#(
         SEND_INFO_1             = 3'b101,
         GOOD_BYE                = 3'b111;
     
+    localparam [2 : 0]
+        PREPARE_SEND_REGS   = 3'b000,
+        PREPARE_SEND_MEM    = 3'b001,
+        PREPARE_SEND_PC     = 3'b010,
+        RESET_TRANFERS        = 3'b011,
+        SEND_FINISH_FLAG    = 3'b100,
+        SEND_DATA           = 3'b101;
         
     // state_reg y state_next: estados actual y siguiente de la maquina de estado
     reg [2:0]   state_reg, state_next;
@@ -196,6 +203,7 @@ module DebugUnit#(
             
             START_PROCESOR:
             begin
+                tx_start_next = 1'b0;
                 if (working_flag_reg == 1) begin
                     working_flag_next = operation_mode_reg; //1: Continue;; 0: Step by step
                     state_next = operation_mode_reg ? START_PROCESOR : SEND_INFO_1;
@@ -211,12 +219,12 @@ module DebugUnit#(
             SEND_INFO_1:
             begin
                 case(sel_info)
-                    3'b000: //load regs
+                    PREPARE_SEND_REGS: //load regs
                     begin
                         if (reg_counter > 6'd32) begin
-                            sel_info_next = 3'b001;
+                            sel_info_next = PREPARE_SEND_MEM;
                         end else begin 
-                            sel_info_next = 3'b111;
+                            sel_info_next = SEND_DATA;
                             addr_reg_bank_read_next = reg_counter;
                             tx_data_next = in_reg_bank_val_read;
                             tx_start_next = 1'b1;
@@ -224,12 +232,12 @@ module DebugUnit#(
                         end
                     end
 
-                    3'b001: //load mems
+                    PREPARE_SEND_MEM: //load mems
                     begin
                         if (mem_data_counter > {1'b1, {(DATA_MEM_BUS_ADDR_SIZE - 2){1'b0}}}) begin
-                            sel_info_next = 3'b010;
+                            sel_info_next = PREPARE_SEND_PC;
                         end else begin 
-                            sel_info_next = 3'b111;
+                            sel_info_next = SEND_DATA;
                             tx_start_next = 1'b1;
                             addr_data_mem_read_next = mem_data_counter * 4;
                             tx_data_next = in_data_mem_read;
@@ -237,29 +245,38 @@ module DebugUnit#(
                         end
                     end
 
-                    3'b010: // Pc val
+                    PREPARE_SEND_PC: // Pc val
                     begin
-                        if (sel_info_prev == 3'b111) begin
-                            sel_info_next = 3'b011;
+                        if (sel_info_prev == SEND_DATA) begin
+                            sel_info_next = SEND_FINISH_FLAG;
                         end else begin 
                             tx_data_next = in_current_PC_val;
                             tx_start_next = 1'b1;
-                            sel_info_next = 3'b111;
+                            sel_info_next = SEND_DATA;
                         end
                     end
 
-                    3'b011:begin //End transfers
-                        if (rx_done) begin
-                            reg_counter_next = 5'd0;
-                            mem_data_counter_next = {(DATA_MEM_BUS_ADDR_SIZE-1){1'b0}};
-                            sel_info_next = 2'b000;
+                    SEND_FINISH_FLAG:
+                    begin
+                        // Send continue or finished falg to uart
+                        tx_data_next = finish_process_flag_reg ? 32'h000000FF : 32'h00000000;
+                        tx_start_next = 1'b1;
+                        sel_info_next = RESET_TRANFERS;
+                        state_next = finish_process_flag_reg ? GOOD_BYE : SEND_INFO_1;
+                    end
 
+                    RESET_TRANFERS:begin //End transfers
+                        tx_start_next = 1'b0;
+                        reg_counter_next = 5'd0;
+                        mem_data_counter_next = {(DATA_MEM_BUS_ADDR_SIZE-1){1'b0}};
+                        if (rx_done) begin
+                            sel_info_next = PREPARE_SEND_REGS;
                             working_flag_next = ~finish_process_flag_reg;
                             state_next = finish_process_flag_reg ? GOOD_BYE : START_PROCESOR; // Send PC Val y salir
                         end
                     end
 
-                    3'b111: // tranfer
+                    SEND_DATA: // tranfer
                     begin
                         tx_start_next = 1'b0;
                         if (tx_done) begin 
@@ -276,7 +293,11 @@ module DebugUnit#(
                 endcase    
             end
 
-            GOOD_BYE: state_next = GOOD_BYE;
+            //GOOD_BYE: state_next = GOOD_BYE;
+            GOOD_BYE: begin
+                state_next = GOOD_BYE;
+                tx_start_next = 1'b0;
+            end
 
         endcase 
     end
